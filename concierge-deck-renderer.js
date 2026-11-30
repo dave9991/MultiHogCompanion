@@ -328,10 +328,13 @@ export function renderBlueprintDeckDom({
             });
             const role = n.role || 'Ally';
             const demeanor = n.demeanor ? ` · <i>${n.demeanor}</i>` : '';
-            const app = n.appearance ? `<div style="font-size: 0.8em; opacity: 0.85;"><b>Look:</b> ${n.appearance}</div>` : '';
-            const rel = n.relationship ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Bond:</b> ${n.relationship}</div>` : '';
+            const app = n.appearance ? `<div style="font-size: 0.8em; opacity: 0.85;"><b>Look:</b> ${escapeHtml(n.appearance)}</div>` : '';
+            const rel = n.relationship ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Bond:</b> ${escapeHtml(n.relationship)}</div>` : '';
+            const habitsHtml = n.habits ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Habits:</b> ${escapeHtml(n.habits)}</div>` : '';
+            const strengthsHtml = n.strengths ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Strengths:</b> ${escapeHtml(n.strengths)}</div>` : '';
+            const flawsHtml = n.flaws ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Flaws:</b> ${escapeHtml(n.flaws)}</div>` : '';
             const boonsLabel = isFae ? 'Fictional Leverage:' : 'Boons/Moves:';
-            const boons = n.movesOrBoons ? `<div style="font-size: 0.8em; opacity: 0.75;"><b>${boonsLabel}</b> ${n.movesOrBoons}</div>` : '';
+            const boons = n.movesOrBoons ? `<div style="font-size: 0.8em; opacity: 0.75;"><b>${boonsLabel}</b> ${escapeHtml(n.movesOrBoons)}</div>` : '';
 
             let woundBadge = '';
             let condsHtml = '';
@@ -380,6 +383,9 @@ export function renderBlueprintDeckDom({
                     <div class="mhc-deck-item-detail">
                         ${app}
                         ${rel}
+                        ${habitsHtml}
+                        ${strengthsHtml}
+                        ${flawsHtml}
                         ${condsHtml}
                         ${relControls}
                         ${boons}

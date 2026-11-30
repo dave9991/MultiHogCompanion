@@ -107,6 +107,20 @@ function assembleCore(fields, names = FALLBACK_SECTION_NAMES) {
     return lines.length ? `[CORE]\n${lines.join('\n')}\n[/CORE]` : '';
 }
 
+const NPC_PLACEHOLDER_PATTERN = /^(?:unknown|not\s+established|unspecified|none(?:\s+specified)?|n\/a|tbd|placeholder|\.{2,}|—|-)$/i;
+
+/**
+ * Strip empty or weak-model placeholder strings (e.g. "Unknown", "unspecified")
+ * so placeholders never leak into persistent `[CORE]` NPC identity sections.
+ * @param {string} value
+ * @returns {string}
+ */
+export function sanitizeNpcTraitValue(value) {
+    const trimmed = String(value ?? '').trim();
+    if (!trimmed || NPC_PLACEHOLDER_PATTERN.test(trimmed)) return '';
+    return trimmed;
+}
+
 /**
  * Build the lorebook / library content for a dossier NPC.
  * Campaign-specific facts (relationship, notes) live OUTSIDE [CORE] — main
@@ -116,19 +130,42 @@ function assembleCore(fields, names = FALLBACK_SECTION_NAMES) {
  * @returns {{ core: string, full: string }}
  */
 export function buildNpcEntryContent(npc, names = FALLBACK_SECTION_NAMES) {
-    const moves = splitTopLevelCommas(npc.movesOrBoons).map(m => `Move/Boon — ${m}`);
-    const background = [npc.role ? `${npc.role}.` : '', npc.background || '']
+    const cleanMoves = sanitizeNpcTraitValue(npc.movesOrBoons);
+    const moves = splitTopLevelCommas(cleanMoves)
+        .map(sanitizeNpcTraitValue)
+        .filter(Boolean)
+        .map(m => `Move/Boon — ${m}`);
+    const rawStrengths = splitTopLevelCommas(sanitizeNpcTraitValue(npc.strengths))
+        .map(sanitizeNpcTraitValue)
+        .filter(Boolean);
+
+    const seenStrengths = new Set();
+    const combinedStrengths = [];
+    for (const item of [...rawStrengths, ...moves]) {
+        const key = item.toLowerCase();
+        if (seenStrengths.has(key)) continue;
+        seenStrengths.add(key);
+        combinedStrengths.push(item);
+    }
+
+    const rawFlaws = splitTopLevelCommas(sanitizeNpcTraitValue(npc.flaws))
+        .map(sanitizeNpcTraitValue)
+        .filter(Boolean);
+    const cleanBackground = sanitizeNpcTraitValue(npc.background);
+    const background = [npc.role ? `${npc.role}.` : '', cleanBackground]
         .filter(Boolean).join(' ').trim();
 
     const speciesVal = formatSpeciesWithGender(npc.species, npc.gender);
 
     const core = assembleCore({
         sec_species: speciesVal,
-        sec_body: npc.appearance,
-        sec_equipment: npc.equipment,
-        sec_personality: npc.demeanor,
+        sec_body: sanitizeNpcTraitValue(npc.appearance),
+        sec_equipment: sanitizeNpcTraitValue(npc.equipment),
+        sec_personality: sanitizeNpcTraitValue(npc.demeanor),
         sec_background: background,
-        sec_strengths: moves.length ? `\n${bullets(moves)}` : '',
+        sec_habits: sanitizeNpcTraitValue(npc.habits),
+        sec_strengths: combinedStrengths.length ? `\n${bullets(combinedStrengths)}` : '',
+        sec_flaws: rawFlaws.length ? `\n${bullets(rawFlaws)}` : '',
     }, names);
 
     const chronicle = [

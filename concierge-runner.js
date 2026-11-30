@@ -1692,7 +1692,7 @@ Your goal is to parse and reconstruct this campaign into a complete PbtA Campaig
 Analyze the text and output complete [UPDATE_DOSSIER] blocks declaring:
 - [META] title, system (e.g. fantasy, scifi, horror), premise, tone [/META]
 - [PROTAGONIST] name, playbook, stats (Might +2, Agility +1, etc.), harm_max (default 5 or extracted), bio [/PROTAGONIST]
-- [NPC] name, role, appearance, demeanor, relationship [/NPC] for any supporting characters
+- [NPC] name, role, appearance, demeanor, background, habits, strengths, flaws, relationship [/NPC] for any supporting characters
 - [MONSTER] name, harm, armor, attacks [/MONSTER] for any adversaries
 - [FACTION] name, agenda, standing [/FACTION] for any factions
 - [CONFIG] playstyle: cyoa_5, harm_max: 5 (or matching protagonist), party_mode: squad, simulation_depth: active_fronts [/CONFIG]

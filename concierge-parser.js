@@ -599,6 +599,7 @@ The Kick: Unset
             const fields = [
                 ['role', n.role], ['archetype', n.archetype], ['gender', n.gender], ['species', n.species], ['appearance', n.appearance],
                 ['equipment', n.equipment], ['demeanor', n.demeanor], ['background', n.background],
+                ['habits', n.habits], ['strengths', n.strengths], ['flaws', n.flaws],
                 ['relationship', n.relationship],
                 ['friendship', n.friendship !== undefined ? n.friendship : null],
                 ['affection', n.affection !== undefined ? n.affection : null],
@@ -1547,6 +1548,12 @@ export function applyDossierUpdates(text, dossier) {
         const cleanNpcSpecies = sanitizeSpeciesValue(rawNpcSpecies) || rawNpcSpecies.trim();
         const bulletBoons = parseBulletList(nBlock, 'moves_or_boons').concat(parseBulletList(nBlock, 'moves'));
         const npcMovesOrBoons = kv.moves_or_boons || kv.moves || (bulletBoons.length ? bulletBoons.join('; ') : '');
+        const bulletHabits = parseBulletList(nBlock, 'habits').concat(parseBulletList(nBlock, 'habits_behaviors'), parseBulletList(nBlock, 'behaviors'));
+        const npcHabits = kv.habits || kv.habits_behaviors || kv.behaviors || (bulletHabits.length ? bulletHabits.join('; ') : '');
+        const bulletStrengths = parseBulletList(nBlock, 'strengths');
+        const npcStrengths = kv.strengths || (bulletStrengths.length ? bulletStrengths.join('; ') : '');
+        const bulletFlaws = parseBulletList(nBlock, 'flaws').concat(parseBulletList(nBlock, 'weaknesses'));
+        const npcFlaws = kv.flaws || kv.weaknesses || (bulletFlaws.length ? bulletFlaws.join('; ') : '');
 
         const npcObj = {
             name: kv.name,
@@ -1556,8 +1563,11 @@ export function applyDossierUpdates(text, dossier) {
             species: cleanNpcSpecies,
             appearance: kv.appearance || kv.description || kv.look || '',
             equipment: kv.equipment || kv.gear || '',
-            demeanor: kv.demeanor || '',
+            demeanor: kv.demeanor || kv.personality || '',
             background: kv.background || '',
+            habits: npcHabits,
+            strengths: npcStrengths,
+            flaws: npcFlaws,
             relationship: kv.relationship || '',
             friendship: fVal,
             affection: aVal,
@@ -1584,8 +1594,11 @@ export function applyDossierUpdates(text, dossier) {
             if (given('species', 'race')) patch.species = npcObj.species;
             if (given('appearance', 'description', 'look')) patch.appearance = npcObj.appearance;
             if (given('equipment', 'gear')) patch.equipment = npcObj.equipment;
-            if (given('demeanor')) patch.demeanor = npcObj.demeanor;
+            if (given('demeanor', 'personality')) patch.demeanor = npcObj.demeanor;
             if (given('background')) patch.background = npcObj.background;
+            if (given('habits', 'habits_behaviors', 'behaviors') || bulletHabits.length) patch.habits = npcObj.habits;
+            if (given('strengths') || bulletStrengths.length) patch.strengths = npcObj.strengths;
+            if (given('flaws', 'weaknesses') || bulletFlaws.length) patch.flaws = npcObj.flaws;
             if (given('relationship')) patch.relationship = npcObj.relationship;
             if (given('friendship')) patch.friendship = clampRelationshipScore(kv.friendship);
             if (given('affection')) patch.affection = clampRelationshipScore(kv.affection);

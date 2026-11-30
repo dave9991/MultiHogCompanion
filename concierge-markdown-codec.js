@@ -66,7 +66,7 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
 * **Appearance:** ${n.appearance || 'None specified'}${n.equipment ? `\n* **Equipment:** ${n.equipment}` : ''}
 * **Demeanor:** ${n.demeanor || 'None specified'}
 * **Relationship:** ${n.relationship || 'Allied with protagonist'}${standingsLine}
-* **Background:** ${n.background || 'None specified'}
+* **Background:** ${n.background || 'None specified'}${n.habits ? `\n* **Habits/Behaviors:** ${n.habits}` : ''}${n.strengths ? `\n* **Strengths:** ${n.strengths}` : ''}${n.flaws ? `\n* **Flaws:** ${n.flaws}` : ''}
 * **Moves/Boons:** ${n.movesOrBoons || 'None'}
 * **Notes:** ${n.notes || 'None'}`;
         }).join('\n\n')
@@ -459,6 +459,9 @@ export function parseMarkdownToDossier(markdown) {
             const relM = block.match(/\*\s*\*\*Relationship:\*\*\s*([^\n\r]+)/i);
             const standingsM = block.match(/\*\s*\*\*Standings:\*\*\s*Friendship\s*([+-]?\d+)\s*·\s*Affection\s*([+-]?\d+)/i);
             const bgM = block.match(/\*\s*\*\*Background:\*\*\s*([^\n\r]+)/i);
+            const habitsM = block.match(/\*\s*\*\*Habits(?:\/Behaviors)?:\*\*\s*([^\n\r]+)/i);
+            const strengthsM = block.match(/\*\s*\*\*Strengths:\*\*\s*([^\n\r]+)/i);
+            const flawsM = block.match(/\*\s*\*\*Flaws:\*\*\s*([^\n\r]+)/i);
             const boonsM = block.match(/\*\s*\*\*Moves\/Boons:\*\*\s*([^\n\r]+)/i);
             const notesM = block.match(/\*\s*\*\*Notes:\*\*\s*([^\n\r]+)/i);
 
@@ -492,7 +495,10 @@ export function parseMarkdownToDossier(markdown) {
                 relationship: relText,
                 friendship: fVal,
                 affection: aVal,
-                background: bgM ? bgM[1].trim() : '',
+                background: bgM && !/^None(?:\s+specified)?$/i.test(bgM[1].trim()) ? bgM[1].trim() : '',
+                habits: habitsM && !/^None(?:\s+specified)?$/i.test(habitsM[1].trim()) ? habitsM[1].trim() : '',
+                strengths: strengthsM && !/^None(?:\s+specified)?$/i.test(strengthsM[1].trim()) ? strengthsM[1].trim() : '',
+                flaws: flawsM && !/^None(?:\s+specified)?$/i.test(flawsM[1].trim()) ? flawsM[1].trim() : '',
                 movesOrBoons: boonsM ? boonsM[1].trim() : '',
                 notes: notesM ? notesM[1].trim() : '',
                 portraitSrc: null,

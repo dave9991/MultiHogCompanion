@@ -176,6 +176,11 @@ role: Mentor | Contact | Ally
 archetype: Scout / Medic / Fixer
 appearance: Physical look
 equipment: Signature items
+demeanor: Enduring personality demeanor
+background: Brief enduring background
+habits: Repeatable mannerisms or daily habits
+strengths: Enduring skills, training, or reliable edges (comma-separated)
+flaws: Repeatable blind spots, compulsions, or limitations (comma-separated)
 relationship: Connection to protagonist
 moves_or_boons: Tactical Support (Grants [+] Advantage when cooperating)
 notes: Personality notes
@@ -391,6 +396,9 @@ appearance: Weathered face, cropped silver hair, rope-scarred hands
 equipment: Oilskin coat, brass storm lantern, harpoon-gun on a hook by the door
 demeanor: Gruff, watchful, quietly generous
 background: Keeps the Greywater light for the smugglers' guild; knows every ship that passes and which ones never arrive.
+habits: Logs every lantern oil drop in a salt-warped ledger; taps her pipe twice before speaking.
+strengths: Deadeye harpoon shot, Encyclopedic knowledge of coastal tides and smugglers' coves
+flaws: Deeply distrusts mainland officials, Stubbornly refuses to abandon her post
 relationship: Owes the protagonist's mentor an old debt; will trade favors for news from the mainland.
 friendship: 35
 affection: 0
@@ -504,6 +512,7 @@ Six-Legged Runner: Stabled at Gate | Well-fed
    * Dynamic Engine Compilation: Bespoke protagonist moves, custom stats, calibration dials, and CYOA choices are dynamically compiled into the underlying game cartridge engine when the campaign launches.
 * Most NPCs should be **World NPCs** (stationary, lorebook only). Mark an NPC as a traveling \`Companion (Party)\` ONLY when the player's material features a party or they ask for one; otherwise do not create companions.
 * NPCs never roll dice. Give \`moves_or_boons\` as fictional abilities or GM-move fuel, not numeric stats. \`species\` and \`equipment\` are optional but welcome; keep \`appearance\` to body and look, and put worn gear in \`equipment\`.
+* **Persistent NPC Profiles:** When creating an \`[NPC]\`, build a complete, enduring profile (\`appearance\`, \`demeanor\`, \`background\`, \`habits\`, \`strengths\`, \`flaws\`). Fill missing identity details with plausible, canon-consistent specifics from their role, culture, and setting—NEVER use \`"Unknown"\`, \`"not established"\`, or \`"unspecified"\` placeholders. Keep those fields enduring (usual appearance, repeatable abilities, tendencies, limitations); put temporary Episode 1 injuries, plot hooks, or scene states in \`relationship:\`, \`notes:\`, or \`conditions:\`.
 * **NPC Relationships:** Each \`[NPC]\` can specify initial starting standings: \`friendship: <integer -150 to +150>\` and \`affection: <integer -150 to +150>\`.
   - Trusted mentor / close ally / patron: \`friendship: 30 to 60\`, \`affection: 0\`
   - Loyal comrade / sworn brother: \`friendship: 50 to 80\`, \`affection: 0\`
@@ -609,6 +618,9 @@ archetype: Field Medic
 appearance: Pragmatic young medic with rolled-up sleeves and medical satchel
 demeanor: Resilient, dry-witted, and loyal
 background: Escaped through imperial cordons bearing a bloodied map
+habits: Organizes bandages by color even under fire; hums low lullabies while stitching wounds
+strengths: Steady hands under pressure, Field triage and improvised splints
+flaws: Refuses to leave wounded behind even when cornered, Distrusts imperial officers on sight
 [/NPC]
 
 [MONSTER]
@@ -795,6 +807,9 @@ appearance: Distinct visual look
 equipment: Carried items
 demeanor: Personality demeanor
 background: Backstory
+habits: Repeatable mannerisms or daily habits
+strengths: Enduring skills, training, or reliable edges (comma-separated)
+flaws: Repeatable blind spots, compulsions, or limitations (comma-separated)
 relationship: Bond with protagonist
 friendship: Initial platonic trust (-150 to +150, e.g. +35 for ally, -30 for rival, 0 for neutral)
 affection: Initial romantic warmth (-150 to +150, e.g. +50 for lover, 0 for neutral)
@@ -2066,6 +2081,7 @@ Your ONLY job is to assemble or update the Episode 1 starting stage set:
 * Every [UPDATE_DOSSIER] block MUST begin with a 1-line semantic summary:
   summary: <One concise sentence summarizing Adventure changes>
 * Ground every adversary, location, and NPC in the established active Canon entries, and **preserve established Canon NPC names verbatim** (if an NPC is already named in Active Canon, copy their exact Canon name into \`name:\` without appending or wrapping \`[[NAME: ...]]\`).
+* 👤 **Persistent NPC Profiles:** Give every \`[NPC]\` a complete, enduring profile (\`appearance\`, \`demeanor\`, \`background\`, \`habits\`, \`strengths\`, \`flaws\`). Extrapolate plausible, canon-consistent specifics from their role, culture, and setting—NEVER use \`"Unknown"\`, \`"not established"\`, or \`"unspecified"\` placeholders. Keep those fields enduring (usual look, repeatable abilities, tendencies, limitations); put temporary Episode 1 injuries, plot hooks, or scene states in \`relationship:\`, \`notes:\`, or \`conditions:\`.
 * 🏷️ **Name Diversity & Targeted Placeholders (New Unnamed Characters Only):** NameRAG generates **individual person/character names** (NPCs, named adversaries, faction leaders) and **cannot** name organizations or places. Emit \`name: [[NAME: evocative role or concept]]\` ONLY for **newly invented unnamed** individual people/characters (e.g. \`[NPC] name: [[NAME: eccentric scrap merchant]]\`, or an unnamed leader mentioned inside \`notes:\`); **never** attach \`[[NAME: ...]]\` to an already-named Canon NPC (no \`CanonName ([[NAME: ...]])\`) and **never** use \`[[NAME: ...]]\` as the title of a \`[FACTION]\` or \`[MAP]\` site. Do NOT invent generic cliché names.
 
 ${rulesetDirectives}

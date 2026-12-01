@@ -754,4 +754,127 @@ assert.strictEqual(dndAliasParsed.updatedDossier.maps[0]?.threat, 'LOW');
 assert.strictEqual(dndAliasParsed.updatedDossier.maps[0]?.briefDescription, 'Bustling roadside inn.');
 assert.strictEqual(dndAliasParsed.updatedDossier.theKick.crisis, 'Bandits ambushing royal tax wagons.');
 
+// CONC-029: formatStageContinuityBrief includes dossier.config dials and full protagonist fields
+const pbtaDialDossier = createEmptyDossier('pbta');
+pbtaDialDossier.config = {
+    ...pbtaDialDossier.config,
+    playstyle: 'freeform',
+    partyMode: 'solo',
+    simulationDepth: 'living_world',
+    harmMax: 6,
+    cyoaEmojis: false,
+    relationships: false,
+};
+const s3BriefPbta = formatStageContinuityBrief({ dossier: pbtaDialDossier, canonEntries: sampleCanonEntries, stage: 'adventure' });
+assert.ok(s3BriefPbta.includes('playstyle: freeform'), 'CONC-029: Step 3 continuity brief must expose playstyle: freeform');
+assert.ok(s3BriefPbta.includes('party_mode: solo'), 'CONC-029: Step 3 continuity brief must expose party_mode');
+assert.ok(s3BriefPbta.includes('simulation_depth: living_world'), 'CONC-029: Step 3 continuity brief must expose simulation_depth');
+assert.ok(s3BriefPbta.includes('harm_max: 6'), 'CONC-029: Step 3 continuity brief must expose PbtA harm_max');
+
+const faeProtoDossier = createEmptyDossier('fae');
+faeProtoDossier.config = {
+    ...faeProtoDossier.config,
+    playstyle: 'cyoa_3',
+    heroicTier: true,
+    actionTempo: 'action_serial',
+    knobs: { flee_grace_toggle: false, base_attrition_shift: 1, overflow_default: 'lethal', heroic_tier: true, action_tempo: 'action_serial' },
+};
+faeProtoDossier.protagonist = {
+    ...faeProtoDossier.protagonist,
+    name: 'Kael Vance',
+    archetype: 'Relic Salvager',
+    positiveTags: ['Keen Trapfinder'],
+    negativeTags: ['Hairline Fracture'],
+    heroicDomain: 'Vault Delver [relics]',
+    pools: { Health: { current: 3, max: 3 }, Sanity: { current: 2, max: 3 } },
+    bonds: ['Owes a debt to Mara'],
+    concept: 'Scarred delver',
+    backstory: 'Survived the Vault 8 collapse.',
+};
+const s4BriefFae = formatStageContinuityBrief({ dossier: faeProtoDossier, canonEntries: sampleCanonEntries, stage: 'character' });
+assert.ok(s4BriefFae.includes('playstyle: cyoa_3'), 'CONC-029: Step 4 brief must expose playstyle');
+assert.ok(s4BriefFae.includes('heroic_tier: true'), 'CONC-029: Step 4 brief must expose FAE heroic_tier');
+assert.ok(s4BriefFae.includes('Hairline Fracture'), 'CONC-029: Step 4 brief must expose negativeTags');
+assert.ok(s4BriefFae.includes('Vault Delver [relics]'), 'CONC-029: Step 4 brief must expose heroicDomain');
+assert.ok(s4BriefFae.includes('Health 3/3'), 'CONC-029: Step 4 brief must expose FAE pools');
+assert.ok(s4BriefFae.includes('Owes a debt to Mara'), 'CONC-029: Step 4 brief must expose bonds');
+assert.ok(s4BriefFae.includes('Survived the Vault 8 collapse'), 'CONC-029: Step 4 brief must expose backstory');
+
+// CONC-030: preserveConfig & preserveConfigKeys protect player-set dials; FAE & harmonization prompts updated
+const freeformDossier = createEmptyDossier('pbta');
+freeformDossier.config.playstyle = 'freeform';
+freeformDossier.config.partyMode = 'solo';
+const configOverwriteAttempt = `
+[UPDATE_DOSSIER]
+summary: Harmonized crisis
+[CONFIG]
+playstyle: cyoa_5
+party_mode: squad
+harm_max: 6
+[/CONFIG]
+heroic_tier: true
+[/UPDATE_DOSSIER]
+`;
+const preservedAllRes = applyDossierUpdates(configOverwriteAttempt, freeformDossier, { stageScope: 'adventure', preserveConfig: true });
+assert.strictEqual(preservedAllRes.updatedDossier.config.playstyle, 'freeform', 'CONC-030: preserveConfig must keep playstyle=freeform');
+assert.strictEqual(preservedAllRes.updatedDossier.config.partyMode, 'solo', 'CONC-030: preserveConfig must keep partyMode=solo');
+assert.strictEqual(preservedAllRes.updatedDossier.config.harmMax, 5, 'CONC-030: preserveConfig must block harm_max changes');
+
+const preservedAgnosticRes = applyDossierUpdates(configOverwriteAttempt, freeformDossier, {
+    stageScope: 'adventure',
+    preserveConfigKeys: ['playstyle', 'partyMode', 'cyoaEmojis', 'simulationDepth', 'relationships', 'artStyle'],
+});
+assert.strictEqual(preservedAgnosticRes.updatedDossier.config.playstyle, 'freeform', 'CONC-030: preserveConfigKeys must keep playstyle=freeform');
+assert.strictEqual(preservedAgnosticRes.updatedDossier.config.partyMode, 'solo', 'CONC-030: preserveConfigKeys must keep partyMode=solo');
+assert.strictEqual(preservedAgnosticRes.updatedDossier.config.harmMax, 6, 'CONC-030: preserveConfigKeys must still allow ruleset-specific harm_max');
+
+const s3HarmPrompt = buildStage3AdventureBuilderPrompt(faeProtoDossier, sampleCanonEntries, {
+    upstreamDiff: '[UPSTREAM_CANON_DIFF]\nAdded: New Faction\n[/UPSTREAM_CANON_DIFF]',
+    agnosticBones: { title: 'Test' },
+});
+assert.ok(s3HarmPrompt.includes('Do NOT emit [CONFIG]'), 'CONC-030: Stage 3 harmonization directive must forbid emitting [CONFIG]');
+assert.ok(s3HarmPrompt.includes('playstyle: cyoa_5'), 'CONC-030: FAE Stage 3 prompt must document playstyle in [CONFIG]');
+assert.ok(s3HarmPrompt.includes('player-selected agnostic dials'), 'CONC-030: Stage 3 ruleset-switch directive must preserve agnostic dials');
+
+// CONC-031: stageScope enforces strict per-stage boundaries in applyDossierUpdates()
+const crossStageAttempt = `
+[UPDATE_DOSSIER]
+summary: Cross-stage pollution
+[FRAMING]
+title: Hijacked Title
+[/FRAMING]
+[KICK]
+starting_location: Hijacked Location
+[/KICK]
+[NPC: Stray NPC]
+role: Stray
+[/NPC]
+[REMOVE_NPC: Existing NPC]
+[CONFIG]
+playstyle: cyoa_5
+[/CONFIG]
+[PROTAGONIST]
+name: Hijacked Hero
+[/PROTAGONIST]
+[/UPDATE_DOSSIER]
+`;
+const advBase = createEmptyDossier('pbta');
+advBase.meta.title = 'Original Title';
+advBase.npcs = [{ name: 'Existing NPC', role: 'Ally' }];
+advBase.protagonist.name = 'Original Hero';
+const s3Scoped = applyDossierUpdates(crossStageAttempt, advBase, { stageScope: 'adventure' });
+assert.strictEqual(s3Scoped.updatedDossier.meta.title, 'Original Title', 'CONC-031: adventure scope must ignore [FRAMING]');
+assert.strictEqual(s3Scoped.updatedDossier.protagonist.name, 'Original Hero', 'CONC-031: adventure scope must ignore [PROTAGONIST]');
+assert.strictEqual(s3Scoped.updatedDossier.theKick.startingLocation, 'Hijacked Location', 'CONC-031: adventure scope allows [KICK]');
+
+const charBase = createEmptyDossier('pbta');
+charBase.config.playstyle = 'freeform';
+charBase.theKick = { startingLocation: 'Original Kick', crisis: 'Original Crisis' };
+charBase.npcs = [{ name: 'Existing NPC', role: 'Ally' }];
+const s4Scoped = applyDossierUpdates(crossStageAttempt, charBase, { stageScope: 'character' });
+assert.strictEqual(s4Scoped.updatedDossier.config.playstyle, 'freeform', 'CONC-031: character scope must ignore [CONFIG]');
+assert.strictEqual(s4Scoped.updatedDossier.theKick.startingLocation, 'Original Kick', 'CONC-031: character scope must ignore [KICK]');
+assert.strictEqual(s4Scoped.updatedDossier.npcs.length, 1, 'CONC-031: character scope must ignore [NPC] and [REMOVE_NPC]');
+assert.strictEqual(s4Scoped.updatedDossier.protagonist.name, 'Hijacked Hero', 'CONC-031: character scope allows [PROTAGONIST]');
+
 console.log('--- ALL CONCIERGE STAGE-SCOPED PROMPT & DIRECTIVE TESTS PASSED! ---');

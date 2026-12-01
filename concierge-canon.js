@@ -1609,10 +1609,10 @@ export function computeFramingDiff(oldSnap, newSnap) {
 }
 
 /**
- * Snapshots canon entries and world rules axioms.
+ * Snapshots canon entries and world rules axioms into a plain JSON-serializable object.
  * @param {Array} [entries]
  * @param {object|null} [worldRules]
- * @returns {Array<object>}
+ * @returns {{ entries: Array<object>, axioms: Array<object> }}
  */
 export function snapshotCanon(entries = getStagedCanonEntries(), worldRules = null) {
     const list = (entries || []).map(e => ({
@@ -1626,9 +1626,7 @@ export function snapshotCanon(entries = getStagedCanonEntries(), worldRules = nu
         title: a.title || '',
         playerText: a.playerText || '',
     }));
-    list.axioms = axioms;
-    list.entries = list;
-    return list;
+    return { entries: list, axioms };
 }
 
 /**
@@ -1834,12 +1832,12 @@ export function extractAgnosticAdventureBones(dossier) {
         focalLens: meta.focalLens || dossier?.focalLens || '',
         tone: meta.tone || dossier?.tone || '',
         agnosticConfig: {
-            playstyle: cfg.playstyle !== undefined ? cfg.playstyle : 'story',
+            playstyle: cfg.playstyle !== undefined ? cfg.playstyle : 'cyoa_5',
             partyMode: cfg.partyMode !== undefined ? cfg.partyMode : 'squad',
             cyoaEmojis: cfg.cyoaEmojis !== undefined ? cfg.cyoaEmojis : true,
             simulationDepth: cfg.simulationDepth !== undefined ? cfg.simulationDepth : 'active_fronts',
             relationships: cfg.relationships !== undefined ? cfg.relationships : true,
-            artStyle: cfg.artStyle !== undefined ? cfg.artStyle : 'fantasy',
+            artStyle: cfg.artStyle !== undefined ? cfg.artStyle : '',
         },
         theKick: {
             startingLocation: kick.startingLocation || '',

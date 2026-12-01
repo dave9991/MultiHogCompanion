@@ -181,6 +181,8 @@ let isGenerating = false;
 let activeTurn = null;
 /** Max prior chat messages sent to each LLM pass (blueprint carries long-term state). */
 const MAX_PASS_HISTORY = 24;
+/** Ruleset-agnostic calibration dials preserved across ruleset switches & auto-passes. */
+const AGNOSTIC_CONFIG_KEYS = ['playstyle', 'partyMode', 'cyoaEmojis', 'simulationDepth', 'relationships', 'artStyle'];
 let activeImports = [];
 let isImportCommitPending = false;
 let importStatusText = '';
@@ -796,7 +798,7 @@ async function runStageHarmonizationPass(stage, { upstreamDiff = '', agnosticBon
                 console.warn('[MultiHog Companion] Placeholder name resolution error in harmonization:', resErr);
             }
         }
-        const builderReport = applyDossierUpdates(builderRaw, activeDossier);
+        const builderReport = applyDossierUpdates(builderRaw, activeDossier, { stageScope: stage, preserveConfig: true });
 
         if (stage === 'canon' && builderReport?.canonMutations?.length > 0) {
             applyCanonMutationsToStore(builderReport.canonMutations);
@@ -956,7 +958,7 @@ async function runStageAutoPass(stage, promptText, { agnosticBones = null, upstr
                 console.warn('[MultiHog Companion] Placeholder name resolution error in auto-pass:', resErr);
             }
         }
-        const report = applyDossierUpdates(processedBuilderRaw, activeDossier);
+        const report = applyDossierUpdates(processedBuilderRaw, activeDossier, { stageScope: stage, preserveConfigKeys: AGNOSTIC_CONFIG_KEYS });
         if (report.hasMutations) {
             activeDossier = report.updatedDossier;
         }
@@ -1918,7 +1920,11 @@ async function handleUserSend() {
                 }
             }
 
-            builderReport = applyDossierUpdates(builderRawResponse, activeDossier);
+            builderReport = applyDossierUpdates(
+                builderRawResponse,
+                activeDossier,
+                currentNavMode === 'new-adventure' ? { stageScope: currentAdventureStep } : {},
+            );
 
             diagnosticAttempts.push({
                 attempt: builderAttempts,
@@ -2038,7 +2044,7 @@ async function handleUserSend() {
                             console.warn('[MultiHog Companion] NameRAG error on recalibrated Step 3 pass:', resErr);
                         }
                     }
-                    const recalReport = applyDossierUpdates(recalRaw, activeDossier);
+                    const recalReport = applyDossierUpdates(recalRaw, activeDossier, { stageScope: 'adventure', preserveConfigKeys: AGNOSTIC_CONFIG_KEYS });
                     diagnosticAttempts.push({
                         attempt: 'ruleset-recalibration',
                         rulesetArchitect: archResult,
@@ -2151,7 +2157,11 @@ async function handleUserSend() {
                             } catch (_) {}
                         }
 
-                        const refinerReport = applyDossierUpdates(refinerRawResponse, activeDossier);
+                        const refinerReport = applyDossierUpdates(
+                            refinerRawResponse,
+                            activeDossier,
+                            currentNavMode === 'new-adventure' ? { stageScope: currentAdventureStep, preserveConfig: true } : {},
+                        );
                         refinerReportResult = refinerReport;
 
                         diagnosticAttempts.push({

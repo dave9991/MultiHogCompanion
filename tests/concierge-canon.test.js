@@ -795,4 +795,17 @@ assert.ok(
     'Re-writing [CORE] must preserve chronicle lines appended below [/CORE]',
 );
 
+// CONC-032: extractAgnosticAdventureBones defaults playstyle to 'cyoa_5' and artStyle to ''
+const defaultBones = extractAgnosticAdventureBones({ meta: { title: 'Blank' }, config: {}, theKick: {} });
+assert.strictEqual(defaultBones.agnosticConfig.playstyle, 'cyoa_5', 'CONC-032: default agnostic playstyle must be cyoa_5');
+assert.strictEqual(defaultBones.agnosticConfig.artStyle, '', 'CONC-032: default agnostic artStyle must be empty string');
+
+// CONC-033: snapshotCanon survives JSON.stringify / JSON.parse roundtrip with axioms intact
+const roundtripEntries = [{ comment: '[NPC] Alice', name: 'Alice', kind: 'NPC', content: 'Bio', disabled: false }];
+const roundtripRules = { axioms: [{ title: 'Gravity Law', playerText: 'Things fall up.' }] };
+const freshSnap = snapshotCanon(roundtripEntries, roundtripRules);
+const reloadedSnap = JSON.parse(JSON.stringify(freshSnap));
+const roundtripDiff = computeCanonDiff(reloadedSnap, freshSnap);
+assert.strictEqual(roundtripDiff.hasChanges, false, 'CONC-033: snapshotCanon must survive JSON roundtrip without spurious axiom diffs');
+
 console.log('✅ Concierge Canon test suite passed.');

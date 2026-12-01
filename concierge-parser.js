@@ -745,6 +745,10 @@ export function formatChangelogForContext(changelog, maxEntries = 8) {
  *
  * @param {string} text LLM response text
  * @param {object} dossier Current dossier to patch
+ * @param {object} [options={}] Optional stage scoping & config preservation guards
+ * @param {string|null} [options.stageScope=null] Optional stage boundary ('initial'|'canon'|'adventure'|'character')
+ * @param {boolean} [options.preserveConfig=false] When true, skips [CONFIG] and top-level FAE knob mutations
+ * @param {string[]} [options.preserveConfigKeys=[]] Specific config keys (e.g. agnostic dials) that must not be overwritten
  * @returns {{
  *   success: boolean,
  *   updatedDossier: object,
@@ -753,7 +757,19 @@ export function formatChangelogForContext(changelog, maxEntries = 8) {
  *   hasMutations: boolean
  * }}
  */
-export function applyDossierUpdates(text, dossier) {
+export function applyDossierUpdates(text, dossier, options = {}) {
+    const stageScope = options?.stageScope || null;
+    const preserveConfig = Boolean(options?.preserveConfig);
+    const preservedConfigKeys = new Set(Array.isArray(options?.preserveConfigKeys) ? options.preserveConfigKeys : []);
+
+    const allowFraming = !stageScope || stageScope === 'initial';
+    const allowRulesetMeta = !stageScope || stageScope === 'adventure';
+    const allowCanon = !stageScope || stageScope === 'canon';
+    const allowWorldRules = !stageScope || stageScope === 'canon' || stageScope === 'adventure';
+    const allowCustomModule = !stageScope || stageScope === 'canon' || stageScope === 'character';
+    const allowAdventureEntities = !stageScope || stageScope === 'adventure';
+    const allowProtagonist = !stageScope || stageScope === 'character';
+    const allowConfig = !preserveConfig && (!stageScope || stageScope === 'adventure');
     const fallbackResult = {
         success: true,
         updatedDossier: dossier,
@@ -918,7 +934,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // ── 1. Meta / System ────────────────────────────────────────────────────────
-    const rulesetMatch = topLevelRaw.match(/ruleset\s*:\s*([^\n\r]+)/i);
+    const rulesetMatch = allowRulesetMeta ? topLevelRaw.match(/ruleset\s*:\s*([^\n\r]+)/i) : null;
     if (rulesetMatch) {
         const rVal = rulesetMatch[1].trim().toLowerCase();
         if (rVal === 'fae' || rVal === 'pbta' || rVal === 'dnd5e') {
@@ -929,9 +945,9 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const sysLabelMatch = topLevelRaw.match(/system_label\s*:\s*([^\n\r]+)/i);
+    const sysLabelMatch = allowRulesetMeta ? topLevelRaw.match(/system_label\s*:\s*([^\n\r]+)/i) : null;
 
-    const sysMatch = topLevelRaw.match(/system\s*:\s*([^\n\r]+)/i);
+    const sysMatch = allowRulesetMeta ? topLevelRaw.match(/system\s*:\s*([^\n\r]+)/i) : null;
     if (sysMatch) {
         let rawKey = sysMatch[1].trim();
         if (/^fae[:/]/i.test(rawKey)) {
@@ -1029,7 +1045,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const titleMatch = topLevelRaw.match(/title\s*:\s*([^\n\r]+)/i);
+    const titleMatch = allowFraming ? topLevelRaw.match(/title\s*:\s*([^\n\r]+)/i) : null;
     if (titleMatch) {
         const newTitle = titleMatch[1].trim()
             .replace(/^(\*\*|__)(.*?)\1$/, '$2')
@@ -1041,7 +1057,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const premiseMatch = topLevelRaw.match(/premise\s*:\s*([^\n\r]+)/i);
+    const premiseMatch = allowFraming ? topLevelRaw.match(/premise\s*:\s*([^\n\r]+)/i) : null;
     if (premiseMatch) {
         const newPremise = premiseMatch[1].trim().replace(/^(\*\*|__)(.*?)\1$/, '$2');
         if (newPremise && updated.meta.premise !== newPremise) {
@@ -1053,7 +1069,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const toneMatch = topLevelRaw.match(/tone\s*:\s*([^\n\r]+)/i);
+    const toneMatch = allowFraming ? topLevelRaw.match(/tone\s*:\s*([^\n\r]+)/i) : null;
     if (toneMatch) {
         const rawTone = cleanTargetName(toneMatch[1]);
         if (rawTone && updated.meta.tone !== rawTone) {
@@ -1063,7 +1079,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // 0c. Framing blocks & top-level framing directives
-    for (const fb of framingBlocks) {
+    for (const fb of (allowFraming ? framingBlocks : [])) {
         const kv = parseKeyValueLines(fb.content);
         if (kv.title) {
             const newTitle = cleanTargetName(kv.title);
@@ -1106,7 +1122,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const focalLensMatch = topLevelRaw.match(/(?:focal_lens|lens)\s*:\s*([^\n\r]+)/i);
+    const focalLensMatch = allowFraming ? topLevelRaw.match(/(?:focal_lens|lens)\s*:\s*([^\n\r]+)/i) : null;
     if (focalLensMatch) {
         const cleanLens = cleanTargetName(focalLensMatch[1]);
         if (cleanLens && updated.meta.focalLens !== cleanLens) {
@@ -1115,7 +1131,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const framingCompleteMatch = topLevelRaw.match(/(?:ready_for_canon|framing_complete)\s*:\s*([^\n\r]+)/i);
+    const framingCompleteMatch = allowFraming ? topLevelRaw.match(/(?:ready_for_canon|framing_complete)\s*:\s*([^\n\r]+)/i) : null;
     if (framingCompleteMatch) {
         const readyVal = framingCompleteMatch[1].trim();
         if (/^(true|yes|1)$/i.test(readyVal)) {
@@ -1126,7 +1142,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const rulesetConfirmedMatch = topLevelRaw.match(/(?:ruleset_confirmed|rulesetConfirmed)\s*:\s*([^\n\r]+)/i);
+    const rulesetConfirmedMatch = allowRulesetMeta ? topLevelRaw.match(/(?:ruleset_confirmed|rulesetConfirmed)\s*:\s*([^\n\r]+)/i) : null;
     if (rulesetConfirmedMatch) {
         const confVal = rulesetConfirmedMatch[1].trim();
         if (/^(true|yes|1)$/i.test(confVal)) {
@@ -1138,7 +1154,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // ── 2. Protagonist ──────────────────────────────────────────────────────────
-    if (protoBlocks.length > 0) {
+    if (allowProtagonist && protoBlocks.length > 0) {
         const pBlock = protoBlocks[0].content;
         const kv = parseKeyValueLines(pBlock);
 
@@ -1466,14 +1482,14 @@ export function applyDossierUpdates(text, dossier) {
     updated.npcs = updated.npcs || [];
 
     // Check for explicit clear / removal
-    if (/\[CLEAR_NPCS\]/i.test(raw) || /clear_npcs\s*:\s*true/i.test(raw)) {
+    if (allowAdventureEntities && (/\[CLEAR_NPCS\]/i.test(raw) || /clear_npcs\s*:\s*true/i.test(raw))) {
         if (updated.npcs.length > 0) {
             changes.push(`Cleared all ${updated.npcs.length} NPCs`);
             updated.npcs = [];
         }
     }
 
-    const removeNpcMatches = raw.matchAll(/(?:\[REMOVE_NPC:\s*([^\]]+)\]|remove_npc\s*:\s*([^\n\r]+))/gi);
+    const removeNpcMatches = allowAdventureEntities ? raw.matchAll(/(?:\[REMOVE_NPC:\s*([^\]]+)\]|remove_npc\s*:\s*([^\n\r]+))/gi) : [];
     for (const rm of removeNpcMatches) {
         const targetName = cleanTargetName(rm[1] || rm[2] || '');
         if (targetName) {
@@ -1485,7 +1501,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    for (const match of npcBlocks) {
+    for (const match of (allowAdventureEntities ? npcBlocks : [])) {
         const inlineName = match.inlineArg?.trim();
         const nBlock = match.content;
         const kv = parseKeyValueLines(nBlock);
@@ -1618,14 +1634,14 @@ export function applyDossierUpdates(text, dossier) {
     // ── 4. Monsters / Adversaries ───────────────────────────────────────────────
     updated.monsters = updated.monsters || [];
 
-    if (/\[CLEAR_MONSTERS\]/i.test(raw) || /clear_monsters\s*:\s*true/i.test(raw)) {
+    if (allowAdventureEntities && (/\[CLEAR_MONSTERS\]/i.test(raw) || /clear_monsters\s*:\s*true/i.test(raw))) {
         if (updated.monsters.length > 0) {
             changes.push(`Cleared all ${updated.monsters.length} monsters`);
             updated.monsters = [];
         }
     }
 
-    const removeMonMatches = raw.matchAll(/(?:\[REMOVE_MONSTER:\s*([^\]]+)\]|remove_monster\s*:\s*([^\n\r]+))/gi);
+    const removeMonMatches = allowAdventureEntities ? raw.matchAll(/(?:\[REMOVE_MONSTER:\s*([^\]]+)\]|remove_monster\s*:\s*([^\n\r]+))/gi) : [];
     for (const rm of removeMonMatches) {
         const targetName = cleanTargetName(rm[1] || rm[2] || '');
         if (targetName) {
@@ -1637,7 +1653,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    for (const match of monsterBlocks) {
+    for (const match of (allowAdventureEntities ? monsterBlocks : [])) {
         const mBlock = match.content;
         const kv = parseKeyValueLines(mBlock);
         if (!kv.name && match.inlineArg) kv.name = match.inlineArg.trim();
@@ -1791,14 +1807,14 @@ export function applyDossierUpdates(text, dossier) {
     // ── 5. Locations / Maps ─────────────────────────────────────────────────────
     updated.maps = updated.maps || [];
 
-    if (/\[CLEAR_MAPS\]/i.test(raw) || /clear_maps\s*:\s*true/i.test(raw)) {
+    if (allowAdventureEntities && (/\[CLEAR_MAPS\]/i.test(raw) || /clear_maps\s*:\s*true/i.test(raw))) {
         if (updated.maps.length > 0) {
             changes.push(`Cleared all ${updated.maps.length} maps`);
             updated.maps = [];
         }
     }
 
-    const removeMapMatches = raw.matchAll(/(?:\[REMOVE_MAP:\s*([^\]]+)\]|remove_map\s*:\s*([^\n\r]+))/gi);
+    const removeMapMatches = allowAdventureEntities ? raw.matchAll(/(?:\[REMOVE_MAP:\s*([^\]]+)\]|remove_map\s*:\s*([^\n\r]+))/gi) : [];
     for (const rm of removeMapMatches) {
         const targetSite = cleanTargetName(rm[1] || rm[2] || '');
         if (targetSite) {
@@ -1810,7 +1826,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    for (const match of mapBlocks) {
+    for (const match of (allowAdventureEntities ? mapBlocks : [])) {
         const mBlock = match.content;
         const kv = parseKeyValueLines(mBlock);
         if (!kv.site && match.inlineArg) kv.site = match.inlineArg.trim();
@@ -1866,14 +1882,14 @@ export function applyDossierUpdates(text, dossier) {
     // ── 5b. Factions & Powers ──────────────────────────────────────────────────
     updated.factions = updated.factions || [];
 
-    if (/\[CLEAR_FACTIONS\]/i.test(raw) || /clear_factions\s*:\s*true/i.test(raw)) {
+    if (allowAdventureEntities && (/\[CLEAR_FACTIONS\]/i.test(raw) || /clear_factions\s*:\s*true/i.test(raw))) {
         if (updated.factions.length > 0) {
             changes.push(`Cleared all ${updated.factions.length} factions`);
             updated.factions = [];
         }
     }
 
-    const removeFactionMatches = raw.matchAll(/(?:\[REMOVE_FACTION:\s*([^\]]+)\]|remove_faction\s*:\s*([^\n\r]+))/gi);
+    const removeFactionMatches = allowAdventureEntities ? raw.matchAll(/(?:\[REMOVE_FACTION:\s*([^\]]+)\]|remove_faction\s*:\s*([^\n\r]+))/gi) : [];
     for (const rm of removeFactionMatches) {
         const targetName = cleanTargetName(rm[1] || rm[2] || '');
         if (targetName) {
@@ -1885,7 +1901,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    for (const match of factionBlocks) {
+    for (const match of (allowAdventureEntities ? factionBlocks : [])) {
         const fBlock = match.content;
         const kv = parseKeyValueLines(fBlock);
         if (!kv.name && match.inlineArg) kv.name = match.inlineArg.trim();
@@ -1927,7 +1943,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // ── 6. The Kick (Opening Incident) ──────────────────────────────────────────
-    if (kickBlocks.length > 0) {
+    if (allowAdventureEntities && kickBlocks.length > 0) {
         const kBlock = kickBlocks[0].content;
         const kv = parseKeyValueLines(kBlock);
         if (kv.starting_location && updated.theKick.startingLocation !== kv.starting_location) {
@@ -1946,7 +1962,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // ── 7. CYOA Examples (Optional Explicit Choices) ───────────────────────────
-    if (cyoaBlocks.length > 0) {
+    if (allowAdventureEntities && cyoaBlocks.length > 0) {
         const cBlock = cyoaBlocks[0].content;
         const lines = cBlock.split('\n')
             .map(l => l.replace(/^[\*\-\s]+/, '').trim())
@@ -1961,14 +1977,14 @@ export function applyDossierUpdates(text, dossier) {
     updated.worldRules = updated.worldRules || { axioms: [], customModule: null };
     updated.worldRules.axioms = updated.worldRules.axioms || [];
 
-    if (/\[CLEAR_WORLD_RULES\]/i.test(raw) || /clear_world_rules\s*:\s*true/i.test(raw)) {
+    if (allowWorldRules && (/\[CLEAR_WORLD_RULES\]/i.test(raw) || /clear_world_rules\s*:\s*true/i.test(raw))) {
         if (updated.worldRules.axioms.length > 0) {
             changes.push(`Cleared all ${updated.worldRules.axioms.length} world rules`);
             updated.worldRules.axioms = [];
         }
     }
 
-    const removeRuleMatches = raw.matchAll(/(?:\[REMOVE_WORLD_RULE:\s*([^\]]+)\]|remove_world_rule\s*:\s*([^\n\r]+))/gi);
+    const removeRuleMatches = allowWorldRules ? raw.matchAll(/(?:\[REMOVE_WORLD_RULE:\s*([^\]]+)\]|remove_world_rule\s*:\s*([^\n\r]+))/gi) : [];
     for (const rm of removeRuleMatches) {
         const targetTitle = cleanTargetName(rm[1] || rm[2] || '');
         if (targetTitle) {
@@ -1983,7 +1999,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    for (const match of ruleBlocks) {
+    for (const match of (allowWorldRules ? ruleBlocks : [])) {
         const rBlock = match.content;
         const kv = parseKeyValueLines(rBlock);
         const title = cleanTargetName(kv.title || kv.name || '');
@@ -2033,7 +2049,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // ── 7c. Custom Tracker / Game System Module ────────────────────────────────
-    if (/\[REMOVE_(?:CUSTOM_MODULE|GAME_SYSTEM)\]/i.test(raw) || /remove_(?:custom_module|game_system)\s*:\s*true/i.test(raw)) {
+    if (allowCustomModule && (/\[REMOVE_(?:CUSTOM_MODULE|GAME_SYSTEM)\]/i.test(raw) || /remove_(?:custom_module|game_system)\s*:\s*true/i.test(raw))) {
         if (updated.worldRules.customModule) {
             const existingTag = updated.worldRules.customModule.tag || updated.worldRules.customModule.fieldKey || 'CUSTOM';
             changes.push(`Removed Custom Tracker Module [${existingTag}]`);
@@ -2041,7 +2057,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    if (customModuleBlocks.length > 0) {
+    if (allowCustomModule && customModuleBlocks.length > 0) {
         const cmBlock = customModuleBlocks[0].content;
         const kv = parseKeyValueLines(cmBlock);
         const tag = (kv.tag || kv.fieldkey || kv.field_key || kv.name || 'CUSTOM').toUpperCase().replace(/[^A-Z0-9_]/g, '');
@@ -2094,7 +2110,7 @@ export function applyDossierUpdates(text, dossier) {
     }
 
     // ── 7d. Canon Lorebook Mutations ──────────────────────────────────────────
-    const disableCanonMatches = raw.matchAll(/(?:\[DISABLE_CANON:\s*([^\]]+)\]|disable_canon\s*:\s*([^\n\r]+))/gi);
+    const disableCanonMatches = allowCanon ? raw.matchAll(/(?:\[DISABLE_CANON:\s*([^\]]+)\]|disable_canon\s*:\s*([^\n\r]+))/gi) : [];
     for (const m of disableCanonMatches) {
         const cleanName = cleanTargetName(m[1] || m[2]);
         if (cleanName) {
@@ -2103,7 +2119,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const enableCanonMatches = raw.matchAll(/(?:\[ENABLE_CANON:\s*([^\]]+)\]|enable_canon\s*:\s*([^\n\r]+))/gi);
+    const enableCanonMatches = allowCanon ? raw.matchAll(/(?:\[ENABLE_CANON:\s*([^\]]+)\]|enable_canon\s*:\s*([^\n\r]+))/gi) : [];
     for (const m of enableCanonMatches) {
         const cleanName = cleanTargetName(m[1] || m[2]);
         if (cleanName) {
@@ -2112,7 +2128,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const removeCanonMatches = raw.matchAll(/(?:\[REMOVE_CANON:\s*([^\]]+)\]|remove_canon\s*:\s*([^\n\r]+))/gi);
+    const removeCanonMatches = allowCanon ? raw.matchAll(/(?:\[REMOVE_CANON:\s*([^\]]+)\]|remove_canon\s*:\s*([^\n\r]+))/gi) : [];
     for (const m of removeCanonMatches) {
         const cleanName = cleanTargetName(m[1] || m[2]);
         if (cleanName) {
@@ -2121,7 +2137,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    for (const block of canonEntryBlocks) {
+    for (const block of (allowCanon ? canonEntryBlocks : [])) {
         const kv = parseKeyValueLines(block.content);
         const name = canonicalizeResolvedName(cleanTargetName(kv.name || kv.title || block.inlineArg || ''));
         if (!name) continue;
@@ -2172,14 +2188,14 @@ export function applyDossierUpdates(text, dossier) {
         },
     };
 
-    if (configBlocks.length > 0) {
+    if (allowConfig && configBlocks.length > 0) {
         const cBlock = configBlocks[0].content;
         const kv = parseKeyValueLines(cBlock);
         const isPipeTemplate = (v) => typeof v === 'string' && v.includes('|');
 
         // Playstyle
         const psRaw = (kv.playstyle || kv.cyoa_mode || kv.cyoa || '').toLowerCase().trim();
-        if (psRaw && !isPipeTemplate(psRaw)) {
+        if (!preservedConfigKeys.has('playstyle') && psRaw && !isPipeTemplate(psRaw)) {
             let nextPs = updated.config.playstyle;
             if (/^(freeform|prose|none|off|disabled|false|0)$/.test(psRaw)) nextPs = 'freeform';
             else if (/^(cyoa_3|3|minimal|minimalist)$/.test(psRaw)) nextPs = 'cyoa_3';
@@ -2193,7 +2209,7 @@ export function applyDossierUpdates(text, dossier) {
         }
 
         // CYOA Emojis
-        if (kv.cyoa_emojis !== undefined || kv.emojis !== undefined) {
+        if (!preservedConfigKeys.has('cyoaEmojis') && (kv.cyoa_emojis !== undefined || kv.emojis !== undefined)) {
             const emRaw = String(kv.cyoa_emojis !== undefined ? kv.cyoa_emojis : kv.emojis).toLowerCase().trim();
             if (!isPipeTemplate(emRaw)) {
                 const nextEm = !/^(false|off|0|no)$/.test(emRaw);
@@ -2221,7 +2237,7 @@ export function applyDossierUpdates(text, dossier) {
 
         // Party Mode
         const partyRaw = (kv.party_mode || kv.party || '').toLowerCase().trim();
-        if (partyRaw && !isPipeTemplate(partyRaw)) {
+        if (!preservedConfigKeys.has('partyMode') && partyRaw && !isPipeTemplate(partyRaw)) {
             let nextParty = updated.config.partyMode;
             if (/^(solo|lone|loner|alone)$/.test(partyRaw)) nextParty = 'solo';
             else if (/^(duo|pair|partner|buddy)$/.test(partyRaw)) nextParty = 'duo';
@@ -2234,7 +2250,7 @@ export function applyDossierUpdates(text, dossier) {
         }
 
         // Art Style
-        if (kv.art_style !== undefined) {
+        if (!preservedConfigKeys.has('artStyle') && kv.art_style !== undefined) {
             const nextArt = kv.art_style.trim();
             if (nextArt !== updated.config.artStyle) {
                 updated.config.artStyle = nextArt;
@@ -2254,7 +2270,7 @@ export function applyDossierUpdates(text, dossier) {
 
         // World Simulation Depth
         const simRaw = (kv.simulation_depth || kv.sim_depth || kv.simulation || '').toLowerCase().trim();
-        if (simRaw && !isPipeTemplate(simRaw)) {
+        if (!preservedConfigKeys.has('simulationDepth') && simRaw && !isPipeTemplate(simRaw)) {
             let nextSim = updated.config.simulationDepth || 'active_fronts';
             if (/^(static|none|off|solo|disabled|narrative_solo)$/.test(simRaw)) nextSim = 'static';
             else if (/^(living|living_world|full|deep|all)$/.test(simRaw)) nextSim = 'living_world';
@@ -2268,7 +2284,7 @@ export function applyDossierUpdates(text, dossier) {
         }
 
         // Relationships Dial
-        if (kv.relationships !== undefined || kv.relations !== undefined || kv.npc_relationships !== undefined) {
+        if (!preservedConfigKeys.has('relationships') && (kv.relationships !== undefined || kv.relations !== undefined || kv.npc_relationships !== undefined)) {
             const relRaw = String(kv.relationships ?? kv.relations ?? kv.npc_relationships).toLowerCase().trim();
             if (!isPipeTemplate(relRaw)) {
                 const nextRel = !/^(false|off|0|no|disabled)$/i.test(relRaw);
@@ -2380,37 +2396,39 @@ export function applyDossierUpdates(text, dossier) {
 
     // Top-level or outside-CONFIG FAE Knobs
     updated.config.knobs = updated.config.knobs || {};
-    const topHeroicMatch = topLevelRaw.match(/heroic(?:_tier)?\s*:\s*(true|false|on|off|yes|no)/i);
-    if (topHeroicMatch) {
-        const val = /^(?:true|on|yes)$/i.test(String(topHeroicMatch[1]).trim());
-        if (updated.config.heroicTier !== val) {
-            updated.config.heroicTier = val;
-            updated.config.knobs.heroic_tier = val;
-            changes.push(`Heroic Tier dial set to ${val ? 'ON' : 'OFF'}`);
+    if (allowConfig) {
+        const topHeroicMatch = topLevelRaw.match(/heroic(?:_tier)?\s*:\s*(true|false|on|off|yes|no)/i);
+        if (topHeroicMatch) {
+            const val = /^(?:true|on|yes)$/i.test(String(topHeroicMatch[1]).trim());
+            if (updated.config.heroicTier !== val) {
+                updated.config.heroicTier = val;
+                updated.config.knobs.heroic_tier = val;
+                changes.push(`Heroic Tier dial set to ${val ? 'ON' : 'OFF'}`);
+            }
         }
-    }
-    const topFleeMatch = topLevelRaw.match(/flee_grace(?:_toggle)?\s*:\s*(true|false|on|off)/i);
-    if (topFleeMatch) {
-        const val = /true|on/i.test(String(topFleeMatch[1]).trim());
-        if (updated.config.knobs.flee_grace_toggle !== val) {
-            updated.config.knobs.flee_grace_toggle = val;
-            changes.push(`Flee Grace dial set to ${val ? 'ON' : 'OFF'}`);
+        const topFleeMatch = topLevelRaw.match(/flee_grace(?:_toggle)?\s*:\s*(true|false|on|off)/i);
+        if (topFleeMatch) {
+            const val = /true|on/i.test(String(topFleeMatch[1]).trim());
+            if (updated.config.knobs.flee_grace_toggle !== val) {
+                updated.config.knobs.flee_grace_toggle = val;
+                changes.push(`Flee Grace dial set to ${val ? 'ON' : 'OFF'}`);
+            }
         }
-    }
-    const topShiftMatch = topLevelRaw.match(/base_attrition_shift\s*:\s*([+-]?\d+)/i);
-    if (topShiftMatch) {
-        const val = parseInt(topShiftMatch[1], 10);
-        if (!isNaN(val) && updated.config.knobs.base_attrition_shift !== val) {
-            updated.config.knobs.base_attrition_shift = val;
-            changes.push(`Base Attrition Shift dial set to ${val >= 0 ? '+' : ''}${val}`);
+        const topShiftMatch = topLevelRaw.match(/base_attrition_shift\s*:\s*([+-]?\d+)/i);
+        if (topShiftMatch) {
+            const val = parseInt(topShiftMatch[1], 10);
+            if (!isNaN(val) && updated.config.knobs.base_attrition_shift !== val) {
+                updated.config.knobs.base_attrition_shift = val;
+                changes.push(`Base Attrition Shift dial set to ${val >= 0 ? '+' : ''}${val}`);
+            }
         }
-    }
-    const topOverflowMatch = topLevelRaw.match(/overflow_default\s*:\s*([a-z_]+)/i);
-    if (topOverflowMatch) {
-        const val = String(topOverflowMatch[1]).trim().toLowerCase();
-        if (['lethal', 'scar_and_ko', 'scene_fail'].includes(val) && updated.config.knobs.overflow_default !== val) {
-            updated.config.knobs.overflow_default = val;
-            changes.push(`Overflow default dial set to ${val}`);
+        const topOverflowMatch = topLevelRaw.match(/overflow_default\s*:\s*([a-z_]+)/i);
+        if (topOverflowMatch) {
+            const val = String(topOverflowMatch[1]).trim().toLowerCase();
+            if (['lethal', 'scar_and_ko', 'scene_fail'].includes(val) && updated.config.knobs.overflow_default !== val) {
+                updated.config.knobs.overflow_default = val;
+                changes.push(`Overflow default dial set to ${val}`);
+            }
         }
     }
 
@@ -2435,7 +2453,7 @@ export function applyDossierUpdates(text, dossier) {
 
     const NOOP_DIRECTIVE_SENTINEL = /^(?:none|n\/?a|null|false|no|unchanged|skip|nothing|nil|-+)$/i;
 
-    const recalM = raw.match(/(?:\[RECALIBRATE_RULESET\s*:\s*([^\]]+)\]|^[ \t]*recalibrate_ruleset\s*:\s*([^\n\r]+))/im);
+    const recalM = allowAdventureEntities ? raw.match(/(?:\[RECALIBRATE_RULESET\s*:\s*([^\]]+)\]|^[ \t]*recalibrate_ruleset\s*:\s*([^\n\r]+))/im) : null;
     if (recalM) {
         const candidateRecal = (recalM[1] || recalM[2] || '').trim();
         if (candidateRecal && !NOOP_DIRECTIVE_SENTINEL.test(candidateRecal)) {
@@ -2444,7 +2462,7 @@ export function applyDossierUpdates(text, dossier) {
         }
     }
 
-    const designGsM = raw.match(/(?:\[DESIGN_GAME_SYSTEM\s*:\s*([^\]]+)\]|^[ \t]*design_game_system\s*:\s*([^\n\r]+))/im);
+    const designGsM = allowCustomModule ? raw.match(/(?:\[DESIGN_GAME_SYSTEM\s*:\s*([^\]]+)\]|^[ \t]*design_game_system\s*:\s*([^\n\r]+))/im) : null;
     if (designGsM) {
         const candidateDesign = (designGsM[1] || designGsM[2] || '').trim();
         if (candidateDesign && !NOOP_DIRECTIVE_SENTINEL.test(candidateDesign)) {

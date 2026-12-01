@@ -1521,6 +1521,35 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
     // 4. Episode 1 Adventure State (Shared across Step 3 Adventure & Step 4 Character)
     if (stage === 'adventure' || stage === 'character') {
         const advLines = [];
+        const cfg = dossier?.config || {};
+        const effectiveRuleset = String(meta.ruleset || 'pbta').toLowerCase();
+        const dialParts = [
+            `playstyle: ${cfg.playstyle || 'cyoa_5'}`,
+            `party_mode: ${cfg.partyMode || 'squad'}`,
+            `simulation_depth: ${cfg.simulationDepth || 'active_fronts'}`,
+            `cyoa_emojis: ${cfg.cyoaEmojis !== false ? 'on' : 'off'}`,
+            `relationships: ${cfg.relationships !== false ? 'on' : 'off'}`,
+        ];
+        if (cfg.artStyle) dialParts.push(`art_style: ${cfg.artStyle}`);
+        if (effectiveRuleset === 'fae') {
+            const heroic = Boolean(cfg.heroicTier ?? cfg.heroic_tier ?? cfg.knobs?.heroic_tier);
+            const tempo = cfg.actionTempo || cfg.knobs?.action_tempo || 'gritty_default';
+            const fleeGrace = cfg.knobs?.flee_grace_toggle !== false;
+            const shift = cfg.knobs?.base_attrition_shift ?? 0;
+            const overflow = cfg.knobs?.overflow_default || 'scar_and_ko';
+            dialParts.push(
+                `heroic_tier: ${heroic}`,
+                `action_tempo: ${tempo}`,
+                `flee_grace_toggle: ${fleeGrace}`,
+                `base_attrition_shift: ${shift}`,
+                `overflow_default: ${overflow}`,
+            );
+        } else if (effectiveRuleset !== 'dnd5e') {
+            dialParts.push(`harm_max: ${cfg.harmMax ?? 5}`);
+            dialParts.push(`pacing_xp: ${cfg.pacingXp ?? 5}`);
+            if (cfg.maxHarmFate?.rule) dialParts.push(`max_harm_fate: ${cfg.maxHarmFate.rule}`);
+        }
+        advLines.push(`* Campaign Calibration Dials (PLAYER-SET — preserve unless explicitly changed): ${dialParts.join(' | ')}`);
         if (theKick.startingLocation || theKick.crisis) {
             advLines.push(`* Starting Location: ${theKick.startingLocation || 'Unspecified'}`);
             advLines.push(`* Opening Crisis: ${theKick.crisis || 'Unspecified'}`);
@@ -1553,6 +1582,27 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
         if (role) protoLines.push(`* Playbook / Class / Archetype: ${role}`);
         if (protagonist.species) protoLines.push(`* Species: ${protagonist.species}`);
         if (protagonist.gender) protoLines.push(`* Gender: ${protagonist.gender}`);
+        if (protagonist.level !== undefined && protagonist.level !== null && protagonist.level !== '') {
+            protoLines.push(`* Level: ${protagonist.level}`);
+        }
+        if (protagonist.hp && (protagonist.hp.max !== undefined || protagonist.hp.current !== undefined)) {
+            protoLines.push(`* HP: ${protagonist.hp.current ?? protagonist.hp.max}/${protagonist.hp.max ?? protagonist.hp.current}${protagonist.ac ? ` | AC: ${protagonist.ac}` : ''}${protagonist.hitDie ? ` | Hit Die: ${protagonist.hitDie}` : ''}`);
+        } else if (protagonist.ac || protagonist.hitDie) {
+            const dndMeta = [protagonist.ac ? `AC: ${protagonist.ac}` : '', protagonist.hitDie ? `Hit Die: ${protagonist.hitDie}` : ''].filter(Boolean);
+            if (dndMeta.length) protoLines.push(`* ${dndMeta.join(' | ')}`);
+        }
+        if (protagonist.harm && protagonist.harm.max !== undefined) {
+            const armorPart = protagonist.harm.armor ? ` (Armor ${protagonist.harm.armor})` : '';
+            protoLines.push(`* Harm: ${protagonist.harm.current ?? 0}/${protagonist.harm.max}${armorPart}`);
+        }
+        if (protagonist.pools) {
+            const poolEntries = Array.isArray(protagonist.pools)
+                ? protagonist.pools.map(p => `${p.name || p.label || 'Pool'} ${p.current ?? p.max ?? 3}/${p.max ?? p.current ?? 3}`)
+                : (typeof protagonist.pools === 'object'
+                    ? Object.entries(protagonist.pools).map(([k, v]) => (v && typeof v === 'object' ? `${k} ${v.current ?? v.max ?? 3}/${v.max ?? v.current ?? 3}` : `${k}: ${v}`))
+                    : []);
+            if (poolEntries.length) protoLines.push(`* Resource Pools: ${poolEntries.join(', ')}`);
+        }
         if (protagonist.stats && Object.keys(protagonist.stats).length) {
             protoLines.push(`* Stats: ${Object.entries(protagonist.stats).map(([k, v]) => `${k} ${v >= 0 ? `+${v}` : v}`).join(', ')}`);
         }
@@ -1568,10 +1618,27 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
         if (Array.isArray(protagonist.positiveTags) && protagonist.positiveTags.length) {
             protoLines.push(`* Positive Tags: ${protagonist.positiveTags.join(' | ')}`);
         }
+        if (Array.isArray(protagonist.negativeTags) && protagonist.negativeTags.length) {
+            protoLines.push(`* Negative Tags: ${protagonist.negativeTags.join(' | ')}`);
+        }
+        if (protagonist.heroicDomain) {
+            protoLines.push(`* Heroic Domain: ${protagonist.heroicDomain}`);
+        }
         if (Array.isArray(protagonist.gear) && protagonist.gear.length) {
             protoLines.push(`* Gear: ${protagonist.gear.join(', ')}`);
         } else if (protagonist.equipment) {
             protoLines.push(`* Equipment: ${protagonist.equipment}`);
+        }
+        if (Array.isArray(protagonist.bonds) && protagonist.bonds.length) {
+            protoLines.push(`* Bonds: ${protagonist.bonds.join(' | ')}`);
+        } else if (typeof protagonist.bonds === 'string' && protagonist.bonds.trim()) {
+            protoLines.push(`* Bonds: ${protagonist.bonds.trim()}`);
+        }
+        if (protagonist.concept) {
+            protoLines.push(`* Concept: ${String(protagonist.concept).trim().slice(0, 400)}`);
+        }
+        if (protagonist.backstory) {
+            protoLines.push(`* Backstory: ${String(protagonist.backstory).trim().slice(0, 400)}`);
         }
         if (protoLines.length) {
             sections.push(`#### 👤 Current Protagonist Sheet (AUTHORITATIVE GROUND TRUTH):\n${protoLines.join('\n')}`);
@@ -1983,9 +2050,12 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   opening_prompt: The final embers die out and darkness closes in—what do you do?
   [/KICK]
   \`\`\`
-* Config / Knobs (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`flee_grace_toggle\`: \`true\`/\`false\`, \`base_attrition_shift\`: \`0\`/\`1\`/\`-1\`, \`action_tempo\`: \`gritty_default\`/\`action_serial\`/\`slow_burn\`/\`slice_of_life\`, \`overflow_default\`: \`scar_and_ko\`/\`lethal\`/\`scene_fail\`, \`heroic_tier\`: \`true\`/\`false\`):
+* Config / Knobs (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`, \`flee_grace_toggle\`: \`true\`/\`false\`, \`base_attrition_shift\`: \`0\`/\`1\`/\`-1\`, \`action_tempo\`: \`gritty_default\`/\`action_serial\`/\`slow_burn\`/\`slice_of_life\`, \`overflow_default\`: \`scar_and_ko\`/\`lethal\`/\`scene_fail\`, \`heroic_tier\`: \`true\`/\`false\`):
   \`\`\`text
   [CONFIG]
+  playstyle: cyoa_5
+  simulation_depth: active_fronts
+  party_mode: squad
   flee_grace_toggle: true
   base_attrition_shift: 0
   action_tempo: gritty_default
@@ -2036,11 +2106,11 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
     const continuitySection = formatStageContinuityBrief({ dossier, canonEntries, stage: 'adventure' });
 
     const diffSection = diffText
-        ? `\n\n### [UPSTREAM_CANON_DIFF]:\n${diffText}\n\n**HARMONIZATION DIRECTIVE:** Upstream Canon entries were altered. Surgically update the Episode 1 Adventure ([KICK], [MAP], [MONSTER], [NPC], [FACTION]) to harmonize with these changes.`
+        ? `\n\n### [UPSTREAM_CANON_DIFF]:\n${diffText}\n\n**HARMONIZATION DIRECTIVE:** Upstream Canon entries were altered. Surgically update the Episode 1 Adventure ([KICK], [MAP], [MONSTER], [NPC], [FACTION]) to harmonize with these changes. Do NOT emit [CONFIG] or alter player-selected Campaign Calibration Dials (playstyle, party_mode, simulation_depth, etc.) during harmonization.`
         : '';
 
     const bonesSection = agnosticBones
-        ? `\n\n### [AGNOSTIC_ADVENTURE_BONES] (Ruleset Switch):\n${typeof agnosticBones === 'string' ? agnosticBones : JSON.stringify(agnosticBones, null, 2)}\n\n**RULESET RE-STATTING DIRECTIVE:** Rebuild all mechanical stat blocks ([MONSTER], [NPC], [CONFIG]) for the newly selected ruleset (${effectiveRuleset.toUpperCase()}), while faithfully preserving the agnostic locations, NPCs, monster concepts, and starting crisis.`
+        ? `\n\n### [AGNOSTIC_ADVENTURE_BONES] (Ruleset Switch):\n${typeof agnosticBones === 'string' ? agnosticBones : JSON.stringify(agnosticBones, null, 2)}\n\n**RULESET RE-STATTING DIRECTIVE:** Rebuild ruleset-specific stat blocks ([MONSTER], [NPC]) for the newly selected ruleset (${effectiveRuleset.toUpperCase()}), while faithfully preserving the agnostic locations, NPCs, monster concepts, starting crisis, and player-selected agnostic dials (playstyle, party_mode, simulation_depth, cyoa_emojis, relationships — do NOT overwrite them).`
         : '';
 
     return `You are Agent 1: The Adventure Stage Architect, an expert Tabletop RPG encounter and scene compiler.

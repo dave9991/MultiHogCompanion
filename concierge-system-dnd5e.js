@@ -1157,7 +1157,7 @@ brief_description: A bustling roadside inn filled with traders and tired travele
 [KICK]
 starting_location: The Crossroads Tavern
 crisis: Bandits ambushing royal tax wagons along the King's Road.
-opening_prompt: Arrows thud into the tavern shutters as a wounded outrider stumbles through the door—what do you do?
+opening_prompt: Open in media res at The Crossroads Tavern as arrows thud into the shutters and a wounded outrider stumbles through the door.
 [/KICK]
 [/UPDATE_DOSSIER]
 \`\`\``;

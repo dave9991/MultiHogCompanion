@@ -677,6 +677,7 @@ function setConciergeBusyState(busy) {
         '#mhc_sync_active_campaign_btn',
         '#mhc_fork_campaign_btn',
         '#mhc_reset_session_btn',
+        '#mhc_send_starter_msg_checkbox',
     ];
     for (const sel of lockSelectors) {
         const el = $(sel);
@@ -2836,6 +2837,7 @@ export async function switchToTrack(targetMode) {
         $('#mhc_tab_progression_btn').show();
         $('#mhc_save_draft_btn').hide();
         $('#mhc_reset_session_btn').hide();
+        $('#mhc_send_starter_msg_label').hide();
         $('#mhc_launch_campaign_btn').hide();
         $('#mhc_fork_campaign_btn').show();
         $('#mhc_sync_active_campaign_btn').show();
@@ -2870,6 +2872,7 @@ export async function switchToTrack(targetMode) {
         $('#mhc_new_adventure_stepper').show();
         $('#mhc_save_draft_btn').show();
         $('#mhc_reset_session_btn').show();
+        $('#mhc_send_starter_msg_label').show();
         $('#mhc_launch_campaign_btn').show();
         $('#mhc_fork_campaign_btn').hide();
         $('#mhc_sync_active_campaign_btn').hide();
@@ -3769,12 +3772,18 @@ export function bindModalEvents() {
             bar.css('width', `${pct}%`);
         };
 
+        const starterCheckbox = /** @type {HTMLInputElement|null} */ (document.getElementById('mhc_send_starter_msg_checkbox'));
+        const sendStarterMessage = starterCheckbox ? Boolean(starterCheckbox.checked) : true;
+
         try {
-            const res = await launchPbtaCampaign(activeDossier, progressCb, { wipeOldTitle });
+            const res = await launchPbtaCampaign(activeDossier, progressCb, { wipeOldTitle, sendStarterMessage });
             if (res.success) {
                 resetConciergeState({ showGreeting: true });
                 $('#mhc_concierge_modal').fadeOut(250);
-                toastr?.success(`${launchedRulesetLabel} Campaign ready! The game is now beginning.`, 'Adventure Launched');
+                const launchToast = sendStarterMessage
+                    ? `${launchedRulesetLabel} Campaign ready! The game is now beginning.`
+                    : `${launchedRulesetLabel} Campaign ready! Type your first action in chat to begin.`;
+                toastr?.success(launchToast, 'Adventure Launched');
             } else {
                 toastr?.error(`Launch error: ${res.message}`, 'Launch Failed');
             }

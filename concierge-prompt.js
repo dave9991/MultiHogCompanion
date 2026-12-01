@@ -218,7 +218,7 @@ notes: Influence and resources
 [KICK]
 starting_location: Site name from [MAP]
 crisis: Immediate inciting dilemma
-opening_prompt: Opening narration prompt framing Turn 1
+opening_prompt: 1-2 sentence initial scene setup directive framing Turn 1 (do not write a second-person GM "what do you do?" question)
 [/KICK]
 [/UPDATE_DOSSIER]
 \`\`\`
@@ -436,7 +436,7 @@ brief_description: Remote alpine ranger station cut off by heavy snowfall.
 [KICK]
 starting_location: Blackwood Pines Station
 crisis: Silas arrives just as the first blizzard knocks out communications and an empty snowmobile idles in the drive.
-opening_prompt: The temperature gauge in your truck plummets past freezing as the wiper blades struggle against the sudden snowfall...
+opening_prompt: Open in media res at Blackwood Pines Station as the first blizzard knocks out the radio and an empty snowmobile idles in the snowed-in drive.
 [/KICK]
 
 [CYOA] (Optional)
@@ -647,7 +647,7 @@ brief_description: The quarantined basement ward
 [KICK]
 starting_location: Starting Location Name
 crisis: Imminent crisis or pressure confronting the protagonist
-opening_prompt: In media res opening scene dropping the protagonist into the crucible (must present an immediate dilemma defining a pre-roll attrition pressure naming protagonist pools, e.g. "The biting wind instantly threatens your [Health] pool; decide whether you will expend your [Grit] to muscle the timbers shut or tap [Supplies] to burn precious pitch")
+opening_prompt: In media res opening scene dropping the protagonist into the crucible (1-2 sentence initial setup directive that must present an immediate dilemma defining a pre-roll attrition pressure naming protagonist pools, e.g. "Open in media res as the biting wind threatens [Health], forcing a choice between expending [Grit] to muscle the timbers shut or tapping [Supplies] to burn precious pitch" — do not end with a GM "what do you do?" question)
 [/KICK]
 [/UPDATE_DOSSIER]
 \`\`\`
@@ -2008,7 +2008,7 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   [KICK]
   starting_location: The Crossroads Tavern
   crisis: Goblin ambush at dusk bursting through the cellar
-  opening_prompt: Describe how you react as the lanterns shatter and arrows strike the bar counter.
+  opening_prompt: Open in media res at The Crossroads Tavern as the lanterns shatter and goblin arrows strike the bar counter.
   [/KICK]
   \`\`\`
 * Config / Campaign Dials (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`):
@@ -2047,7 +2047,7 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   [KICK]
   starting_location: Forgotten Shrine
   crisis: The warding brazier has flickered out as claws scrape the altar stones.
-  opening_prompt: The final embers die out and darkness closes in—what do you do?
+  opening_prompt: Open in media res at the Forgotten Shrine as the warding brazier dies out and claws scrape the altar stones.
   [/KICK]
   \`\`\`
 * Config / Knobs (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`, \`flee_grace_toggle\`: \`true\`/\`false\`, \`base_attrition_shift\`: \`0\`/\`1\`/\`-1\`, \`action_tempo\`: \`gritty_default\`/\`action_serial\`/\`slow_burn\`/\`slice_of_life\`, \`overflow_default\`: \`scar_and_ko\`/\`lethal\`/\`scene_fail\`, \`heroic_tier\`: \`true\`/\`false\`):
@@ -2089,7 +2089,7 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   [KICK]
   starting_location: The Abandoned Mill
   crisis: Trapped on the catwalk as the pack circles below and the timber cracks.
-  opening_prompt: The floor groans under your boots—what do you do?
+  opening_prompt: Open in media res on the creaking catwalk of The Abandoned Mill as the timber cracks and the Bloodfang Pack circles below.
   [/KICK]
   \`\`\`
 * Config (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`):

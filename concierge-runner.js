@@ -493,6 +493,21 @@ export async function prepareSanitizedDossierForFramework(rawDossier, {
 }
 
 /**
+ * Builds the Turn 0 outgoing user message matching upstream MultiHog's
+ * `Begin the adventure.\n\nInitial Setup:\n...` convention (also recognized
+ * by `ruleset-rng-interceptor.js` for Opening Scene Setup detection).
+ * @param {object} [dossier]
+ * @returns {string}
+ */
+export function buildConciergeOpeningMessage(dossier = {}) {
+    const kickPrompt = String(dossier?.theKick?.openingPrompt || '').trim();
+    const premise = String(dossier?.meta?.premise || '').trim();
+    const setupBody = kickPrompt || premise;
+    if (!setupBody) return 'Begin the adventure.';
+    return `Begin the adventure.\n\nInitial Setup:\n${setupBody}`;
+}
+
+/**
  * Send an outgoing user chat message into SillyTavern.
  * @param {string} text
  */
@@ -873,7 +888,8 @@ async function injectWorldSkeleton(chatId, dossier, explicitPrefix = '') {
  * @param {(stepText: string, pct: number) => void} [onProgress] Progress callback
  * @param {object} [options]
  * @param {string} [options.wipeOldTitle] If set, completely purges previous chat and lorebooks for this title
- * @returns {Promise<{ success: boolean, message: string }>}
+ * @param {boolean} [options.sendStarterMessage=true] When false, prepares the chat without auto-sending the Turn 0 starter message.
+ * @returns {Promise<{ success: boolean, message: string, sendStarterMessage?: boolean }>}
  */
 export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, options = {}) {
     const { wipeOldTitle = null } = options;
@@ -1397,11 +1413,8 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
         }
 
         // ── 6. Opening Fiction Scene (Turn 0) ───────────────────────────────────
-        onProgress('🚀 Launching opening adventure turn...', 95);
-        const defaultOpeningTitle = isFae ? 'FAE Adventure' : 'PbtA Adventure';
-        const openingText = dossier.theKick?.openingPrompt
-            ? dossier.theKick.openingPrompt
-            : `[Initial Setup: ${dossier.meta?.title || defaultOpeningTitle}]\n${dossier.meta?.premise || 'The adventure begins.'}\n\nBegin the adventure and frame the opening scene.`;
+        const sendStarterMessage = options?.sendStarterMessage !== false;
+        const openingText = buildConciergeOpeningMessage(dossier);
 
         // Guarantee MultiHog sysprompt runtime has compiled the latest cartridge settings
         try {
@@ -1411,7 +1424,12 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
             }
         } catch (_) {}
 
-        await sendOutgoingChatMessage(openingText);
+        if (sendStarterMessage) {
+            onProgress('🚀 Launching opening adventure turn...', 95);
+            await sendOutgoingChatMessage(openingText);
+        } else {
+            onProgress('✅ Adventure ready! Type your first action to begin.', 95);
+        }
 
         // ── 7. Refresh Campaign Records & Lorebook Agent ──────────────────────
         try {
@@ -1425,7 +1443,13 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
         } catch (_) {}
 
         onProgress('✨ Adventure successfully launched!', 100);
-        return { success: true, message: 'Campaign launched successfully!' };
+        return {
+            success: true,
+            sendStarterMessage,
+            message: sendStarterMessage
+                ? 'Campaign launched successfully!'
+                : 'Campaign ready! Type your first action in chat to begin.',
+        };
     } catch (err) {
         console.error('[PbtA Concierge] Campaign launch failed:', err);
         return { success: false, message: err.message || String(err) };

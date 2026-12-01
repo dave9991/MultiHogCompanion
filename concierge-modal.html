@@ -472,13 +472,17 @@
                 <button type="button" id="mhc_export_dossier_btn" class="menu_button" title="Download Campaign Dossier markdown file">📥 Export Dossier</button>
                 <button type="button" id="mhc_reset_session_btn" class="menu_button" style="color: #f87171;" title="Reset session zero and start fresh">↺ Reset</button>
             </div>
-            <div class="mhc-footer-right" style="display: flex; gap: 8px;">
+            <div class="mhc-footer-right" style="display: flex; align-items: center; gap: 8px;">
                 <button type="button" id="mhc_fork_campaign_btn" class="menu_button" style="display: none; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; font-weight: bold; padding: 6px 14px;" title="Clone active campaign world into Session Zero to forge a new adventure">
                     🍴 Fork as New Campaign
                 </button>
                 <button type="button" id="mhc_sync_active_campaign_btn" class="menu_button" style="display: none; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; font-weight: bold; padding: 6px 14px;" title="Sync modified rules, Harm scaling, and blueprint back to the ongoing chat without resetting messages">
                     🔄 Sync to Active Game
                 </button>
+                <label id="mhc_send_starter_msg_label" style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82em; opacity: 0.9; cursor: pointer; user-select: none; margin-right: 4px;" title="When checked, automatically sends 'Begin the adventure.' with your Initial Setup to start Turn 1. Uncheck to type your own first message.">
+                    <input type="checkbox" id="mhc_send_starter_msg_checkbox" checked style="margin: 0; cursor: pointer;" />
+                    <span>Send Starter Message</span>
+                </label>
                 <button type="button" id="mhc_launch_campaign_btn" class="menu_button mhc-launch-btn">
                     🚀 Finalize &amp; Launch Campaign
                 </button>

@@ -576,11 +576,12 @@ The Kick: Unset
     const cfg = dossier.config || {};
     const isHeroicTier = Boolean(cfg.heroicTier ?? cfg.knobs?.heroic_tier ?? false);
     const actionTempoStr = cfg.actionTempo || cfg.knobs?.action_tempo || 'gritty_default';
+    const randomEventsStr = cfg.randomEvents !== false ? 'on' : 'off';
     const fatePart = cfg.maxHarmFate?.rule ? `, max_harm_fate=${cfg.maxHarmFate.rule}` : '';
     const knobsPart = (isFae && cfg.knobs)
-        ? `, action_tempo=${actionTempoStr}, heroic_tier=${isHeroicTier ? 'on' : 'off'}, flee_grace=${cfg.knobs.flee_grace_toggle ? 'on' : 'off'}, base_attrition_shift=${cfg.knobs.base_attrition_shift ?? 0}, overflow_default=${cfg.knobs.overflow_default || 'scar_and_ko'}, pacing_scenes=${cfg.pacingScenes ?? 4}`
+        ? `, heroic_tier=${isHeroicTier ? 'on' : 'off'}, flee_grace=${cfg.knobs.flee_grace_toggle ? 'on' : 'off'}, base_attrition_shift=${cfg.knobs.base_attrition_shift ?? 0}, overflow_default=${cfg.knobs.overflow_default || 'scar_and_ko'}, pacing_scenes=${cfg.pacingScenes ?? 4}`
         : '';
-    lines.push(`Config: playstyle=${cfg.playstyle ?? 'cyoa_5'}, harm_max=${cfg.harmMax ?? 5}, party_mode=${cfg.partyMode ?? 'squad'}, cyoa_emojis=${cfg.cyoaEmojis !== false}, art_style=${cfg.artStyle || '(none)'}, pacing_xp=${cfg.pacingXp ?? 5}, simulation_depth=${cfg.simulationDepth ?? 'active_fronts'}, relationships=${cfg.relationships !== false ? 'on' : 'off'}${fatePart}${knobsPart}`);
+    lines.push(`Config: playstyle=${cfg.playstyle ?? 'cyoa_5'}, harm_max=${cfg.harmMax ?? 5}, party_mode=${cfg.partyMode ?? 'squad'}, cyoa_emojis=${cfg.cyoaEmojis !== false}, art_style=${cfg.artStyle || '(none)'}, pacing_xp=${cfg.pacingXp ?? 5}, simulation_depth=${cfg.simulationDepth ?? 'active_fronts'}, action_tempo=${actionTempoStr}, random_events=${randomEventsStr}, relationships=${cfg.relationships !== false ? 'on' : 'off'}${fatePart}${knobsPart}`);
     if (meta.tone) lines.push(`Tone: ${meta.tone}`);
 
     const cleanContextName = (raw) => (raw ? (parseResolvedNameToken(raw).cleanName || raw) : raw);
@@ -2176,6 +2177,7 @@ export function applyDossierUpdates(text, dossier, options = {}) {
     updated.config = updated.config || {
         playstyle: 'cyoa_5',
         cyoaEmojis: true,
+        randomEvents: true,
         harmMax: 5,
         partyMode: 'squad',
         artStyle: '',
@@ -2216,6 +2218,18 @@ export function applyDossierUpdates(text, dossier, options = {}) {
                 if (nextEm !== updated.config.cyoaEmojis) {
                     updated.config.cyoaEmojis = nextEm;
                     changes.push(`CYOA Emojis set to ${nextEm ? 'On' : 'Off'}`);
+                }
+            }
+        }
+
+        // Random Events (upstream MultiHog syspromptModules.random_events)
+        if (!preservedConfigKeys.has('randomEvents') && (kv.random_events !== undefined || kv.randomEvents !== undefined)) {
+            const reRaw = String(kv.random_events !== undefined ? kv.random_events : kv.randomEvents).toLowerCase().trim();
+            if (!isPipeTemplate(reRaw)) {
+                const nextRe = !/^(false|off|0|no|disabled)$/.test(reRaw);
+                if (nextRe !== updated.config.randomEvents) {
+                    updated.config.randomEvents = nextRe;
+                    changes.push(`Random Events set to ${nextRe ? 'On' : 'Off'}`);
                 }
             }
         }
@@ -2603,6 +2617,7 @@ export function healAndNormalizeDossier(dossier, rawMarkdown = '') {
     dossier.config.pacingXp = xp;
 
     dossier.config.cyoaEmojis = dossier.config.cyoaEmojis !== false;
+    dossier.config.randomEvents = dossier.config.randomEvents !== false;
     dossier.config.relationships = dossier.config.relationships !== false;
     dossier.config.artStyle = dossier.config.artStyle || '';
 

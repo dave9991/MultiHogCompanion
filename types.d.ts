@@ -192,6 +192,7 @@ interface DossierConfig {
     partyMode?: string;
     simulationDepth?: string;
     actionTempo?: string;
+    randomEvents?: boolean;
     pacingXp?: number;
     pacingScenes?: number;
     cyoaEmojis?: boolean;

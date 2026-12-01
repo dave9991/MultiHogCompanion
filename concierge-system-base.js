@@ -8,6 +8,8 @@
  * cartridge installation, and live state memo management.
  */
 
+import { CAMPAIGN_TEMPO_MODES, resolveCampaignTempo } from './pbta-ruleset.js';
+
 export class ConciergeSystemAdapter {
     /**
      * Unique ruleset identifier (e.g. 'pbta', 'fae').
@@ -154,7 +156,7 @@ export class ConciergeSystemAdapter {
      * @returns {boolean}
      */
     hasDial(dialName) {
-        return ['playstyle', 'partyMode', 'simulationDepth', 'relationships', 'cyoaEmojis'].includes(dialName);
+        return ['playstyle', 'partyMode', 'simulationDepth', 'relationships', 'cyoaEmojis', 'actionTempo', 'randomEvents'].includes(dialName);
     }
 
     /**
@@ -379,7 +381,9 @@ export class ConciergeSystemAdapter {
         const partyLabel = partyMode.charAt(0).toUpperCase() + partyMode.slice(1);
         const relsOn = cfg.relationships !== false;
         $('#mhc_dial_heroic_btn').hide();
-        $('#mhc_dial_tempo_btn').hide();
+        const curTempo = resolveCampaignTempo(dossier);
+        const tempoLabel = CAMPAIGN_TEMPO_MODES[curTempo]?.label || 'Balanced';
+        $('#mhc_dial_tempo_btn').text(`⏱️ Tempo: ${tempoLabel}`).show();
         $('#mhc_dial_party_btn').text(`👥 Party: ${partyLabel}`).show();
         $('#mhc_dial_relationships_btn').text(`🤝 Relations: ${relsOn ? 'On' : 'Off'}`).css('opacity', relsOn ? '1' : '0.65').show();
     }

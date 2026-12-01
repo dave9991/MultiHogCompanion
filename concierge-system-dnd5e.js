@@ -24,7 +24,7 @@ import {
 import { deriveHitDieForClass } from './level-up-scaffold.js';
 import { deduplicateFeatures, extractFeatureKey } from './level-up-runner.js';
 import { applyDndSubfooterAlignment } from './dnd-fixes.js';
-import { buildCampaignContextSnippets, formatFactionsMemoBlock } from './pbta-ruleset.js';
+import { CAMPAIGN_TEMPO_MODES, resolveCampaignTempo, buildCampaignContextSnippets, formatFactionsMemoBlock } from './pbta-ruleset.js';
 import {
     cleanseStockDndSettings,
     setCompanionActiveCartridge,
@@ -581,7 +581,9 @@ export class Dnd5eSystemAdapter extends ConciergeSystemAdapter {
         if (typeof $ !== 'function') return;
         const cfg = dossier?.config || {};
         $('#mhc_dial_heroic_btn').hide();
-        $('#mhc_dial_tempo_btn').hide();
+        const curTempo = resolveCampaignTempo(dossier);
+        const tempoLabel = CAMPAIGN_TEMPO_MODES[curTempo]?.label || 'Balanced';
+        $('#mhc_dial_tempo_btn').text(`⏱️ Tempo: ${tempoLabel}`).show();
         $('#mhc_dial_harm_btn').text('⚔️ Rules: D&D 5e');
         $('#mhc_dial_downed_btn').text('💀 Death Saves: 3');
 

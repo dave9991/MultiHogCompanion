@@ -241,7 +241,7 @@ ${mapsMd}${worldRulesMd}${customModuleMd}
 * **Playstyle:** ${dossier.config.playstyle || 'cyoa_5'}
 * **Harm Capacity:** ${dossier.config.harmMax || 5}
 * **Party Mode:** ${dossier.config.partyMode || 'squad'}
-* **CYOA Emojis:** ${dossier.config.cyoaEmojis !== false ? 'Enabled' : 'Disabled'}${dossier.config.simulationDepth ? `\n* **Simulation Depth:** ${dossier.config.simulationDepth}` : ''}${dossier.config.artStyle ? `\n* **Art Direction:** ${dossier.config.artStyle}` : ''}${dossier.config.pacingXp ? `\n* **XP Pacing:** ${dossier.config.pacingXp}` : ''}${dossier.config.relationships !== undefined ? `\n* **Relationships:** ${dossier.config.relationships !== false ? 'Enabled' : 'Disabled'}` : ''}${dossier.config.maxHarmFate ? `\n* **Max Harm Fate:** ${dossier.config.maxHarmFate.rule || dossier.config.maxHarmFate}${dossier.config.maxHarmFate.statusToken ? ` | **Status Token:** ${dossier.config.maxHarmFate.statusToken}` : ''}` : ''}${(dossier.config.actionTempo || dossier.config.knobs?.action_tempo) ? `\n* **Action Tempo:** ${dossier.config.actionTempo || dossier.config.knobs?.action_tempo}` : ''}${isFae && dossier.config.knobs ? `\n* **Flee Grace:** ${dossier.config.knobs.flee_grace_toggle ? 'ON' : 'OFF'}\n* **Base Attrition Shift:** ${dossier.config.knobs.base_attrition_shift >= 0 ? '+' + dossier.config.knobs.base_attrition_shift : dossier.config.knobs.base_attrition_shift}\n* **Overflow Default:** ${dossier.config.knobs.overflow_default || 'scar_and_ko'}` : ''}${isFae && dossier.config.pacingScenes ? `\n* **Pacing Scenes:** ${dossier.config.pacingScenes}` : ''}` : ''}`;
+* **CYOA Emojis:** ${dossier.config.cyoaEmojis !== false ? 'Enabled' : 'Disabled'}${dossier.config.randomEvents !== undefined ? `\n* **Random Events:** ${dossier.config.randomEvents !== false ? 'Enabled' : 'Disabled'}` : ''}${dossier.config.simulationDepth ? `\n* **Simulation Depth:** ${dossier.config.simulationDepth}` : ''}${dossier.config.artStyle ? `\n* **Art Direction:** ${dossier.config.artStyle}` : ''}${dossier.config.pacingXp ? `\n* **XP Pacing:** ${dossier.config.pacingXp}` : ''}${dossier.config.relationships !== undefined ? `\n* **Relationships:** ${dossier.config.relationships !== false ? 'Enabled' : 'Disabled'}` : ''}${dossier.config.maxHarmFate ? `\n* **Max Harm Fate:** ${dossier.config.maxHarmFate.rule || dossier.config.maxHarmFate}${dossier.config.maxHarmFate.statusToken ? ` | **Status Token:** ${dossier.config.maxHarmFate.statusToken}` : ''}` : ''}${(dossier.config.actionTempo || dossier.config.knobs?.action_tempo) ? `\n* **Action Tempo:** ${dossier.config.actionTempo || dossier.config.knobs?.action_tempo}` : ''}${isFae && dossier.config.knobs ? `\n* **Flee Grace:** ${dossier.config.knobs.flee_grace_toggle ? 'ON' : 'OFF'}\n* **Base Attrition Shift:** ${dossier.config.knobs.base_attrition_shift >= 0 ? '+' + dossier.config.knobs.base_attrition_shift : dossier.config.knobs.base_attrition_shift}\n* **Overflow Default:** ${dossier.config.knobs.overflow_default || 'scar_and_ko'}` : ''}${isFae && dossier.config.pacingScenes ? `\n* **Pacing Scenes:** ${dossier.config.pacingScenes}` : ''}` : ''}`;
 }
 
 /**
@@ -629,6 +629,7 @@ export function parseMarkdownToDossier(markdown) {
         const harmM = configSection[1].match(/\*\s*\*\*Harm Capacity:\*\*\s*([^\n\r]+)/i);
         const partyM = configSection[1].match(/\*\s*\*\*Party Mode:\*\*\s*([^\n\r]+)/i);
         const emM = configSection[1].match(/\*\s*\*\*CYOA Emojis:\*\*\s*([^\n\r]+)/i);
+        const reM = configSection[1].match(/\*\s*\*\*Random Events:\*\*\s*([^\n\r]+)/i);
         const simM = configSection[1].match(/\*\s*\*\*Simulation Depth:\*\*\s*([^\n\r]+)/i);
         const artM = configSection[1].match(/\*\s*\*\*Art Direction:\*\*\s*([^\n\r]+)/i);
         const xpM = configSection[1].match(/\*\s*\*\*XP Pacing:\*\*\s*([^\n\r]+)/i);
@@ -643,6 +644,7 @@ export function parseMarkdownToDossier(markdown) {
         }
         if (partyM) dossier.config.partyMode = partyM[1].trim();
         if (emM) dossier.config.cyoaEmojis = !/disabled|false|off/i.test(emM[1]);
+        if (reM) dossier.config.randomEvents = !/disabled|false|off/i.test(reM[1]);
         if (simM) dossier.config.simulationDepth = simM[1].trim();
         if (artM) dossier.config.artStyle = artM[1].trim();
         if (xpM) {

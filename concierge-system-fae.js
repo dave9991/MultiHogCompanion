@@ -7,6 +7,7 @@
  */
 
 import { ConciergeSystemAdapter } from './concierge-system-base.js';
+import { CAMPAIGN_TEMPO_MODES, resolveCampaignTempo } from './pbta-ruleset.js';
 import { FAE_GENRES, TEMPO_WINDOWS, buildFaeCartridge, sanitizeFaePositiveTags, resolveEffectiveFaeGenre } from './fae-ruleset.js';
 import { sanitizeHeroicDomain } from './concierge-parser.js';
 import { formatInitialFaeMemo, mergeDossierIntoLiveFaeMemo } from './fae-state-sync.js';
@@ -271,7 +272,7 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
     }
 
     hasDial(dialName) {
-        return ['playstyle', 'heroicTier', 'actionTempo', 'harmShift', 'fleeGrace', 'simulationDepth', 'cyoaEmojis'].includes(dialName);
+        return ['playstyle', 'heroicTier', 'actionTempo', 'harmShift', 'fleeGrace', 'simulationDepth', 'cyoaEmojis', 'randomEvents'].includes(dialName);
     }
 
     isProtagonistConfigured(protagonist) {
@@ -398,8 +399,10 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
             .css('opacity', isHeroic ? '1' : '0.65')
             .show();
 
-        const curTempo = cfg.actionTempo || knobs.action_tempo || 'gritty_default';
-        const tempoLabel = TEMPO_WINDOWS[curTempo]?.label || TEMPO_WINDOWS.gritty_default.label;
+        const curTempo = resolveCampaignTempo(dossier);
+        const tempoMode = CAMPAIGN_TEMPO_MODES[curTempo] || CAMPAIGN_TEMPO_MODES.gritty_default;
+        const faeWindow = tempoMode.faeWindow || TEMPO_WINDOWS[curTempo]?.label || '';
+        const tempoLabel = faeWindow ? `${tempoMode.label} (${faeWindow})` : tempoMode.label;
         $('#mhc_dial_tempo_btn')
             .text(`⏱️ Tempo: ${tempoLabel}`)
             .show();

@@ -1378,8 +1378,59 @@ export function buildPbtAWorldRulesContent(worldRules) {
     return lines.join('\n');
 }
 
+export const CAMPAIGN_TEMPO_MODES = {
+    action_serial: {
+        id: 'action_serial',
+        label: 'Instant Action',
+        faeWindow: '0-2t',
+        narrativePacing: 'normal',
+        kickGuidance: 'Open IN MEDIA RES in an immediate crisis or high-stakes dilemma on Turn 1.',
+        livePacingNote: 'High-momentum serial pacing: keep scenes brisk, escalate complications quickly, and put immediate pressure on the protagonist.',
+    },
+    gritty_default: {
+        id: 'gritty_default',
+        label: 'Balanced',
+        faeWindow: '1-4t',
+        narrativePacing: 'normal',
+        kickGuidance: 'Open in a grounded scene with a clear simmering hook or rising tension, leaving room for dialogue and preparation before combat.',
+        livePacingNote: '',
+    },
+    slow_burn: {
+        id: 'slow_burn',
+        label: 'Slow Burn',
+        faeWindow: '3-7t',
+        narrativePacing: 'normal',
+        kickGuidance: 'Open with atmosphere, character interaction, and a subtle mystery or omen rather than an immediate ambush or fight.',
+        livePacingNote: 'Slow-burn pacing: let scenes breathe with atmosphere, investigation, and character moments before escalating into major conflict.',
+    },
+    slice_of_life: {
+        id: 'slice_of_life',
+        label: 'Slice of Life',
+        faeWindow: '6-12t',
+        narrativePacing: 'downtime',
+        kickGuidance: 'Open in a relaxed, everyday, character-driven moment (work, travel, community, personal goal). Do NOT invent a lethal ambush or "save the world" crisis, and omit [MONSTER] if no threat fits.',
+        livePacingNote: '',
+    },
+};
+
 /**
- * Builds campaign-specific custom sysprompt snippets (`<tone>`, `<factions>`, `<world_rules>`)
+ * Resolves the canonical 4-stop campaign tempo key from a dossier, config, or overrides object.
+ * @param {object} [input]
+ * @returns {'action_serial'|'gritty_default'|'slow_burn'|'slice_of_life'}
+ */
+export function resolveCampaignTempo(input = {}) {
+    const raw = input?.config?.actionTempo
+        || input?.config?.knobs?.action_tempo
+        || input?.knobs?.action_tempo
+        || input?.actionTempo
+        || input?.action_tempo
+        || 'gritty_default';
+    const key = String(raw).trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(CAMPAIGN_TEMPO_MODES, key) ? key : 'gritty_default';
+}
+
+/**
+ * Builds campaign-specific custom sysprompt snippets (`<tone>`, `<factions>`, `<world_rules>`, `<campaign_pacing>`)
  * and extracts any custom HUD tracker module tag defined under `worldRules.customModule`.
  *
  * Uses `origin: 'custom'` so upstream `normalizeSectionOrder` preserves them as orderable
@@ -1440,6 +1491,21 @@ export function buildCampaignContextSnippets(prefix, overrides = {}, config = {}
                 origin: 'custom',
             });
         }
+    }
+
+    const tempoKey = resolveCampaignTempo({ config, ...overrides });
+    const tempoMode = CAMPAIGN_TEMPO_MODES[tempoKey];
+    if (prefix !== 'fae' && tempoMode?.livePacingNote) {
+        snippets.push({
+            id: `${prefix}_campaign_pacing`,
+            tag: 'campaign_pacing',
+            content: `<campaign_pacing>\nCampaign Tempo (${tempoMode.label}): ${tempoMode.livePacingNote}\n</campaign_pacing>`,
+            enabled: true,
+            scope: 'chat',
+            icon: 'fa-gauge-high',
+            description: `Campaign tempo: ${tempoMode.label}`,
+            origin: 'custom',
+        });
     }
 
     let customModuleTag = null;

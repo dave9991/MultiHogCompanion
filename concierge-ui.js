@@ -182,7 +182,7 @@ let activeTurn = null;
 /** Max prior chat messages sent to each LLM pass (blueprint carries long-term state). */
 const MAX_PASS_HISTORY = 24;
 /** Ruleset-agnostic calibration dials preserved across ruleset switches & auto-passes. */
-const AGNOSTIC_CONFIG_KEYS = ['playstyle', 'partyMode', 'cyoaEmojis', 'simulationDepth', 'relationships', 'artStyle'];
+const AGNOSTIC_CONFIG_KEYS = ['playstyle', 'partyMode', 'cyoaEmojis', 'simulationDepth', 'relationships', 'artStyle', 'actionTempo', 'randomEvents'];
 let activeImports = [];
 let isImportCommitPending = false;
 let importStatusText = '';
@@ -3490,8 +3490,6 @@ export function bindModalEvents() {
     });
 
     $('#mhc_dial_tempo_btn').on('click', () => {
-        const isFae = activeDossier.meta?.ruleset === 'fae';
-        if (!isFae) return;
         activeDossier.config = activeDossier.config || {};
         activeDossier.config.knobs = activeDossier.config.knobs || activeDossier.knobs || {};
         const curTempo = activeDossier.config.actionTempo || activeDossier.config.knobs.action_tempo || 'gritty_default';
@@ -3598,6 +3596,14 @@ export function bindModalEvents() {
         activeDossier.config = activeDossier.config || {};
         activeDossier.config.cyoaEmojis = activeDossier.config.cyoaEmojis === false ? true : false;
         changelog.push(`Toggled choice emojis to ${activeDossier.config.cyoaEmojis ? 'On' : 'Off'}`);
+        updateBlueprintDeck();
+        saveDraft();
+    });
+
+    $('#mhc_dial_random_events_btn').on('click', () => {
+        activeDossier.config = activeDossier.config || {};
+        activeDossier.config.randomEvents = activeDossier.config.randomEvents === false ? true : false;
+        changelog.push(`Toggled Random Events to ${activeDossier.config.randomEvents ? 'On' : 'Off'}`);
         updateBlueprintDeck();
         saveDraft();
     });

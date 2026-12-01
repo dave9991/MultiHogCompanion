@@ -7,7 +7,7 @@
  */
 
 import { ConciergeSystemAdapter } from './concierge-system-base.js';
-import { PBTA_GENRES, formatInitialPbtaMemo, resolveEffectivePbtaGenre } from './pbta-ruleset.js';
+import { PBTA_GENRES, CAMPAIGN_TEMPO_MODES, resolveCampaignTempo, formatInitialPbtaMemo, resolveEffectivePbtaGenre } from './pbta-ruleset.js';
 import { mergeDossierIntoLiveMemo, normalizePbtaMemo, syncLivePbtaMemoVitality } from './pbta-vitality-sync.js';
 import { buildMonsterEntryContent } from './concierge-npc-format.js';
 import { buildPlayerCardBio } from './concierge-pc-format.js';
@@ -183,7 +183,7 @@ export class PbtaSystemAdapter extends ConciergeSystemAdapter {
     }
 
     hasDial(dialName) {
-        return ['playstyle', 'harmMax', 'downed', 'partyMode', 'relationships', 'cyoaEmojis', 'simulationDepth'].includes(dialName);
+        return ['playstyle', 'harmMax', 'downed', 'partyMode', 'relationships', 'cyoaEmojis', 'simulationDepth', 'actionTempo', 'randomEvents'].includes(dialName);
     }
 
     isProtagonistConfigured(protagonist) {
@@ -303,7 +303,9 @@ export class PbtaSystemAdapter extends ConciergeSystemAdapter {
         if (typeof $ !== 'function') return;
         const cfg = dossier?.config || {};
         $('#mhc_dial_heroic_btn').hide();
-        $('#mhc_dial_tempo_btn').hide();
+        const curTempo = resolveCampaignTempo(dossier);
+        const tempoLabel = CAMPAIGN_TEMPO_MODES[curTempo]?.label || 'Balanced';
+        $('#mhc_dial_tempo_btn').text(`⏱️ Tempo: ${tempoLabel}`).show();
         const harmMax = cfg.harmMax || 5;
         let harmTag = '(Standard)';
         if (harmMax === 3) harmTag = '(Gritty)';

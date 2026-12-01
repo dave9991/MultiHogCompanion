@@ -247,6 +247,11 @@ export function renderBlueprintDeckDom({
     const emojisOn = cfg.cyoaEmojis !== false;
     $('#mhc_dial_emojis_btn').text(`✨ Emojis: ${emojisOn ? 'On' : 'Off'}`);
 
+    const randomEventsOn = cfg.randomEvents !== false;
+    $('#mhc_dial_random_events_btn')
+        .text(`🎲 Events: ${randomEventsOn ? 'On' : 'Off'}`)
+        .css('opacity', randomEventsOn ? '1' : '0.65');
+
     const simDepth = cfg.simulationDepth || 'active_fronts';
     let simLabel = 'Active Fronts';
     if (simDepth === 'living_world') simLabel = 'Living World';

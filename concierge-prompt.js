@@ -4,7 +4,7 @@
  * System prompt and reference instructions for the PbtA Concierge Session Zero agent.
  */
 
-import { PBTA_GENRES } from './pbta-ruleset.js';
+import { PBTA_GENRES, CAMPAIGN_TEMPO_MODES, resolveCampaignTempo } from './pbta-ruleset.js';
 import { FAE_GENRES } from './fae-ruleset.js';
 import { formatDossierForContext, formatChangelogForContext } from './concierge-parser.js';
 import { ARCHIVIST_QUOTAS } from './concierge-canon.js';
@@ -2011,7 +2011,7 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   opening_prompt: Open in media res at The Crossroads Tavern as the lanterns shatter and goblin arrows strike the bar counter.
   [/KICK]
   \`\`\`
-* Config / Campaign Dials (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`):
+* Config / Campaign Dials (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`, \`action_tempo\`: \`action_serial\`/\`gritty_default\`/\`slow_burn\`/\`slice_of_life\`, \`random_events\`: \`true\`/\`false\`):
   \`\`\`text
   [CONFIG]
   playstyle: cyoa_5
@@ -2092,7 +2092,7 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   opening_prompt: Open in media res on the creaking catwalk of The Abandoned Mill as the timber cracks and the Bloodfang Pack circles below.
   [/KICK]
   \`\`\`
-* Config (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`):
+* Config (omit \`[CONFIG]\` unless changing a dial; pick ONE concrete value per field — never copy option lists with \`|\`; \`playstyle\`: \`cyoa_5\`/\`cyoa_3\`/\`freeform\`, \`simulation_depth\`: \`active_fronts\`/\`living_world\`/\`static\`, \`party_mode\`: \`solo\`/\`squad\`/\`duo\`, \`action_tempo\`: \`action_serial\`/\`gritty_default\`/\`slow_burn\`/\`slice_of_life\`, \`random_events\`: \`true\`/\`false\`):
   \`\`\`text
   [CONFIG]
   playstyle: cyoa_5
@@ -2113,10 +2113,16 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
         ? `\n\n### [AGNOSTIC_ADVENTURE_BONES] (Ruleset Switch):\n${typeof agnosticBones === 'string' ? agnosticBones : JSON.stringify(agnosticBones, null, 2)}\n\n**RULESET RE-STATTING DIRECTIVE:** Rebuild ruleset-specific stat blocks ([MONSTER], [NPC]) for the newly selected ruleset (${effectiveRuleset.toUpperCase()}), while faithfully preserving the agnostic locations, NPCs, monster concepts, starting crisis, and player-selected agnostic dials (playstyle, party_mode, simulation_depth, cyoa_emojis, relationships — do NOT overwrite them).`
         : '';
 
+    const activeTempoKey = resolveCampaignTempo(dossier);
+    const activeTempoMode = CAMPAIGN_TEMPO_MODES[activeTempoKey] || CAMPAIGN_TEMPO_MODES.gritty_default;
+
     return `You are Agent 1: The Adventure Stage Architect, an expert Tabletop RPG encounter and scene compiler.
 
 We are currently in **Step 3: \`🗺️ Adventure\` (Episode 1 Stage Set & Ruleset Engine)**.
 Active Ruleset: **${effectiveRuleset.toUpperCase()}**
+
+### ⏱️ Active Campaign Pacing (${activeTempoMode.label} — \`${activeTempoMode.id}\`):
+* ${activeTempoMode.kickGuidance}
 
 ${PRODUCTION_PIPELINE_OVERVIEW}
 

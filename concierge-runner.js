@@ -13,7 +13,7 @@
  */
 
 import { serializeDossierToMarkdown, isDefaultUntitledCampaignTitle } from './concierge-parser.js';
-import { formatInitialPbtaMemo, isAlliedCompanionRole } from './pbta-ruleset.js';
+import { formatInitialPbtaMemo, isAlliedCompanionRole, CAMPAIGN_TEMPO_MODES, resolveCampaignTempo } from './pbta-ruleset.js';
 import { formatInitialFaeMemo } from './fae-state-sync.js';
 import { buildFaeCartridge } from './fae-ruleset.js';
 import { getStagedCanonEntries, writeStagedCanon } from './concierge-canon.js';
@@ -490,6 +490,40 @@ export async function prepareSanitizedDossierForFramework(rawDossier, {
     });
 
     return dossier;
+}
+
+/**
+ * Applies the Concierge's Tempo & Random Events dials to upstream MultiHog's
+ * `rpgSettings` (`narrativePacing` + `syspromptModules.random_events`) and per-chat partition.
+ * @param {object} rpgSettings
+ * @param {object} [dossier]
+ * @param {string|null} [chatId]
+ * @returns {object|null}
+ */
+export function applyCampaignTempoToRpgSettings(rpgSettings, dossier, chatId = null) {
+    if (!rpgSettings) return null;
+    const tempo = resolveCampaignTempo(dossier);
+    const mode = CAMPAIGN_TEMPO_MODES[tempo] || CAMPAIGN_TEMPO_MODES.gritty_default;
+    const randomEvents = dossier?.config?.randomEvents !== false;
+
+    rpgSettings.narrativePacing = mode.narrativePacing;
+    if (rpgSettings.syspromptModules && typeof rpgSettings.syspromptModules === 'object') {
+        rpgSettings.syspromptModules.random_events = randomEvents;
+    }
+    if (chatId) {
+        rpgSettings.chatStates = rpgSettings.chatStates || {};
+        rpgSettings.chatStates[chatId] = rpgSettings.chatStates[chatId] || {};
+        rpgSettings.chatStates[chatId].narrativePacing = mode.narrativePacing;
+        rpgSettings.chatStates[chatId].actionTempo = mode.id;
+        rpgSettings.chatStates[chatId].randomEvents = randomEvents;
+        if (rpgSettings.chatStates[chatId].setup) {
+            rpgSettings.chatStates[chatId].setup.narrativePacing = mode.narrativePacing;
+            if (rpgSettings.chatStates[chatId].setup.syspromptModules && typeof rpgSettings.chatStates[chatId].setup.syspromptModules === 'object') {
+                rpgSettings.chatStates[chatId].setup.syspromptModules.random_events = randomEvents;
+            }
+        }
+    }
+    return { ...mode, randomEvents };
 }
 
 /**
@@ -1309,6 +1343,8 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
                     rpgSettings.mapEvolutionEnabled = false;
                 }
 
+                applyCampaignTempoToRpgSettings(rpgSettings, dossier, chatId);
+
                 if (chatId) {
                     rpgSettings.chatStates[chatId] = rpgSettings.chatStates[chatId] || {};
                     rpgSettings.chatStates[chatId].currentMemo = initialMemo;
@@ -1646,6 +1682,8 @@ export async function syncPbtaCampaignUpdates(rawDossier, onProgress = () => {},
             });
             syncSavedCartridgePayloadFromLiveSettings(rpgSettings, cartridgeOverrides.id);
 
+            applyCampaignTempoToRpgSettings(rpgSettings, dossier, chatId);
+
             if (chatId) {
                 rpgSettings.chatStateProjectionOwner = chatId;
                 rpgSettings.chatStates = rpgSettings.chatStates || {};
@@ -1653,6 +1691,7 @@ export async function syncPbtaCampaignUpdates(rawDossier, onProgress = () => {},
                 const keysToSync = [...new Set([chatId, `${cleanChatKey}.jsonl`, cleanChatKey].filter(k => k === chatId || rpgSettings.chatStates[k]))];
                 for (const key of keysToSync) {
                     rpgSettings.chatStates[key] = rpgSettings.chatStates[key] || {};
+                    applyCampaignTempoToRpgSettings(rpgSettings, dossier, key);
                     setPartitionDossier(rpgSettings.chatStates[key], dossier, adapter.id);
                     rpgSettings.chatStates[key].currentMemo = rpgSettings.currentMemo;
                     rpgSettings.chatStates[key].simulationDepth = dossier.config?.simulationDepth || 'active_fronts';
@@ -1665,6 +1704,13 @@ export async function syncPbtaCampaignUpdates(rawDossier, onProgress = () => {},
 
             // Force tracker view hydration so Multihog HUD transitions immediately out of .rt-empty onboarding
             await forceRenderTrackerView(rpgSettings, chatId || 'active', rpgSettings.currentMemo);
+
+            try {
+                const bridge = await import('../SillyTavern-MultihogDnDFramework/src/app/runtime-bridge.js');
+                if (typeof bridge.autoApplySysprompt === 'function') {
+                    await bridge.autoApplySysprompt(true);
+                }
+            } catch (_) {}
 
             // Persist MultiHog setup snapshot and chat partition so F5 reloads retain PbtA/FAE
             try {

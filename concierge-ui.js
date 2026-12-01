@@ -673,6 +673,7 @@ function setConciergeBusyState(busy) {
         '.mhc-ruleset-btn',
         '.mhc-dial-pill',
         '.mhc-deck-remove-item-btn',
+        '.mhc-deck-move-party-btn',
         '.mhc-source-remove-btn',
         '#mhc_sync_active_campaign_btn',
         '#mhc_fork_campaign_btn',
@@ -3222,7 +3223,11 @@ export function bindModalEvents() {
         };
 
         let removedLabel = '';
-        if (kind === 'npc' && Array.isArray(activeDossier.npcs)) {
+        if (kind === 'party' && Array.isArray(activeDossier.party)) {
+            const before = activeDossier.party.length;
+            activeDossier.party = activeDossier.party.filter(n => !matchesName(n.name));
+            if (activeDossier.party.length < before) removedLabel = `Party Member "${target}"`;
+        } else if (kind === 'npc' && Array.isArray(activeDossier.npcs)) {
             const before = activeDossier.npcs.length;
             activeDossier.npcs = activeDossier.npcs.filter(n => !matchesName(n.name));
             if (activeDossier.npcs.length < before) removedLabel = `NPC "${target}"`;
@@ -3255,6 +3260,49 @@ export function bindModalEvents() {
             saveDraft();
             toastr?.info(`Removed ${removedLabel} from Blueprint.`);
         }
+    });
+
+    // Move cast members between Starting Party and World NPCs
+    $('#mhc_concierge_modal').on('click', '.mhc-deck-move-party-btn', function (e) {
+        e.stopPropagation();
+        if (isGenerating || !activeDossier) return;
+        const dir = ($(this).attr('data-move-dir') || '').trim();
+        const target = ($(this).attr('data-move-target') || '').trim();
+        if (!dir || !target) return;
+
+        const targetLower = target.toLowerCase();
+        const matchesName = (rawName) => {
+            if (!rawName) return false;
+            const clean = (parseResolvedNameToken(rawName).cleanName || rawName).trim().toLowerCase();
+            return clean === targetLower || String(rawName).trim().toLowerCase() === targetLower;
+        };
+
+        activeDossier.party = Array.isArray(activeDossier.party) ? activeDossier.party : [];
+        activeDossier.npcs = Array.isArray(activeDossier.npcs) ? activeDossier.npcs : [];
+
+        if (dir === 'to-party') {
+            const idx = activeDossier.npcs.findIndex(n => matchesName(n.name));
+            if (idx < 0) return;
+            const [member] = activeDossier.npcs.splice(idx, 1);
+            if (!activeDossier.party.some(p => matchesName(p.name))) {
+                activeDossier.party.push(member);
+            }
+            changelog.push(`Moved "${target}" to Starting Party`);
+        } else if (dir === 'to-npc') {
+            const idx = activeDossier.party.findIndex(p => matchesName(p.name));
+            if (idx < 0) return;
+            const [member] = activeDossier.party.splice(idx, 1);
+            if (!activeDossier.npcs.some(n => matchesName(n.name))) {
+                activeDossier.npcs.push(member);
+            }
+            changelog.push(`Moved "${target}" to World NPCs`);
+        } else {
+            return;
+        }
+
+        evaluateStepUnlocks();
+        updateBlueprintDeck();
+        saveDraft();
     });
 
     // Ruleset Switch segmented buttons & interactive cards

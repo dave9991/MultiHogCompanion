@@ -24,7 +24,7 @@ import {
 import { deriveHitDieForClass } from './level-up-scaffold.js';
 import { deduplicateFeatures, extractFeatureKey } from './level-up-runner.js';
 import { applyDndSubfooterAlignment } from './dnd-fixes.js';
-import { CAMPAIGN_TEMPO_MODES, resolveCampaignTempo, buildCampaignContextSnippets, formatFactionsMemoBlock } from './pbta-ruleset.js';
+import { CAMPAIGN_TEMPO_MODES, resolveCampaignTempo, resolveStartingPartyMembers, buildCampaignContextSnippets, formatFactionsMemoBlock } from './pbta-ruleset.js';
 import {
     cleanseStockDndSettings,
     setCompanionActiveCartridge,
@@ -820,9 +820,24 @@ Skills: ${skillsLine}
 Traits: ${traitsText}
 HD: ${hitDie} (${level}/${level})
 Status: ${statusText}
-[/CHARACTER]
+[/CHARACTER]`;
 
-[ABILITIES]
+        const startingParty = resolveStartingPartyMembers(dossier);
+        if (startingParty.length > 0) {
+            const partyBlocks = startingParty.map(comp => {
+                const cName = (comp.name || 'Companion').trim();
+                const cClass = (comp.archetype || comp.playbook || comp.role || 'Companion').replace(/\s*\([^)]*\)/g, '').trim() || 'Companion';
+                const cHp = comp.hp ? String(comp.hp).trim() : `${Math.max(8, 8 + (level - 1) * 6)}/${Math.max(8, 8 + (level - 1) * 6)}`;
+                const cAc = comp.ac !== undefined && comp.ac !== '' ? String(comp.ac).trim() : '12';
+                const cAttacks = comp.attacks ? (Array.isArray(comp.attacks) ? comp.attacks.join(', ') : String(comp.attacks).trim()) : 'Melee +3 (1d6)';
+                const cGear = comp.equipment ? ` | Gear: ${String(comp.equipment).trim()}` : '';
+                const cNotes = comp.movesOrBoons ? `\nFeatures: ${String(comp.movesOrBoons).trim()}` : '';
+                return `- ${cName} (${cClass}, Lv ${level}): ${cHp} HP | AC: ${cAc} | Attacks: ${cAttacks}${cGear}${cNotes}\nStatus: Healthy`;
+            });
+            memo += `\n\n[PARTY]\n${partyBlocks.join('\n\n')}\n[/PARTY]`;
+        }
+
+        memo += `\n\n[ABILITIES]
 ${abilitiesBlock}
 [/ABILITIES]`;
 
@@ -930,8 +945,31 @@ ${inventoryLines.join('\n')}
             await applyDndSubfooterAlignment(s ? { rpgSettings: s } : {});
 
             if (s) {
+                s.modules = s.modules || {};
                 s.syspromptModules = s.syspromptModules || {};
                 s.syspromptModules.level_up_protocol = false;
+
+                const effectivePartyMode = overrides?.partyMode || overrides?.config?.partyMode || overrides?.dossier?.config?.partyMode;
+                if (!Array.isArray(s.blockOrder)) {
+                    s.blockOrder = ['COMBAT', 'CHARACTER', 'PARTY', 'INVENTORY', 'ABILITIES', 'SPELLS', 'XP', 'TIME'];
+                } else {
+                    s.blockOrder = [...s.blockOrder];
+                }
+                if (effectivePartyMode === 'solo') {
+                    s.modules.party = false;
+                    s.modules['benched party'] = false;
+                    s.syspromptModules['[PARTY]_mechanics'] = false;
+                    s.blockOrder = s.blockOrder.filter(b => b !== 'PARTY');
+                } else if (effectivePartyMode === 'duo' || effectivePartyMode === 'squad') {
+                    s.modules.party = true;
+                    s.modules['benched party'] = true;
+                    delete s.syspromptModules['[PARTY]_mechanics'];
+                    if (!s.blockOrder.includes('PARTY')) {
+                        const charIdx = s.blockOrder.indexOf('CHARACTER');
+                        if (charIdx >= 0) s.blockOrder.splice(charIdx + 1, 0, 'PARTY');
+                        else s.blockOrder.unshift('PARTY');
+                    }
+                }
 
                 const { snippets: contextSnippets, customModuleTag } = buildCampaignContextSnippets(
                     'dnd5e',

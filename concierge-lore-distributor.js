@@ -411,12 +411,35 @@ export function buildDossierWorldInfoEntry(dossierMarkdown, targetUid = null) {
  *   worldRules: Array<{ name: string, core: string, full: string, keys: string[] }>,
  * }}
  */
+/**
+ * Merges `dossier.party` and `dossier.npcs` into a single deduplicated list for
+ * stock `{prefix}_NPCs` lorebook distribution and relationship initialization.
+ * Starting Party members take precedence if a name appears in both arrays.
+ * @param {object} [dossier]
+ * @returns {Array<object>}
+ */
+export function getMergedDossierNpcList(dossier = {}) {
+    const partyList = Array.isArray(dossier?.party) ? dossier.party : [];
+    const npcList = Array.isArray(dossier?.npcs) ? dossier.npcs : [];
+    const merged = [];
+    const seen = new Set();
+    for (const entry of [...partyList, ...npcList]) {
+        if (!entry || !entry.name) continue;
+        const cleanName = stripResolvedNameTokensInText(parseResolvedNameToken(entry.name).cleanName).trim();
+        const key = cleanName.toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        merged.push(entry);
+    }
+    return merged;
+}
+
 export function prepareCampaignLorebookDistributions(dossier, sectionNames = null) {
     if (!dossier || typeof dossier !== 'object') {
         return { npcs: [], bestiary: [], factions: [], locations: [], quests: [], worldRules: [] };
     }
 
-    const npcs = (dossier.npcs || []).map(n => {
+    const npcs = getMergedDossierNpcList(dossier).map(n => {
         const cleanName = stripResolvedNameTokensInText(parseResolvedNameToken(n.name).cleanName).trim();
         return {
             name: cleanName,

@@ -7,7 +7,7 @@
 
 import { stripThinkingContent } from './concierge-connection.js';
 
-export const NEXT_DOSSIER_BLOCK_LOOKAHEAD = String.raw`(?=\n[ \t]*\[(?:\/?(?:UPDATE_DOSSIER|CONCIERGE_STATE|CONTEMPLATION|FRAMING|CANON_UPDATE|CANON_ENTRY|UPSERT_CANON_ENTRY|CONFIG|CYOA|PROTAGONIST|NPC|MONSTER|MAP|FACTION|KICK|WORLD_RULES?|CUSTOM_MODULE|GAME_SYSTEM|RECALIBRATE_RULESET|DESIGN_GAME_SYSTEM|REMOVE_CANON|DISABLE_CANON|ENABLE_CANON|REMOVE_NPC|REMOVE_MONSTER|REMOVE_MAP|REMOVE_FACTION|REMOVE_WORLD_RULE|REMOVE_CUSTOM_MODULE|REMOVE_GAME_SYSTEM|CLEAR_NPCS|CLEAR_MONSTERS|CLEAR_MAPS|CLEAR_FACTIONS|CLEAR_WORLD_RULES))(?::[^\n\]]+)?\][ \t]*(?:\r?\n|$))`;
+export const NEXT_DOSSIER_BLOCK_LOOKAHEAD = String.raw`(?=\n[ \t]*\[(?:\/?(?:UPDATE_DOSSIER|CONCIERGE_STATE|CONTEMPLATION|FRAMING|CANON_UPDATE|CANON_ENTRY|UPSERT_CANON_ENTRY|CONFIG|CYOA|PROTAGONIST|PARTY_MEMBER|NPC|MONSTER|MAP|FACTION|KICK|WORLD_RULES?|CUSTOM_MODULE|GAME_SYSTEM|RECALIBRATE_RULESET|DESIGN_GAME_SYSTEM|REMOVE_CANON|DISABLE_CANON|ENABLE_CANON|REMOVE_PARTY_MEMBER|REMOVE_NPC|REMOVE_MONSTER|REMOVE_MAP|REMOVE_FACTION|REMOVE_WORLD_RULE|REMOVE_CUSTOM_MODULE|REMOVE_GAME_SYSTEM|CLEAR_PARTY|CLEAR_NPCS|CLEAR_MONSTERS|CLEAR_MAPS|CLEAR_FACTIONS|CLEAR_WORLD_RULES))(?::[^\n\]]+)?\][ \t]*(?:\r?\n|$))`;
 
 /**
  * Strips quotes, backticks, and markdown wrapping from entity names.
@@ -45,6 +45,7 @@ export function stripConciergeStateBlocks(text) {
         .replace(/\[(?:DISABLE|ENABLE|REMOVE)_CANON:[^\n\]]+\]/gi, '')
         .replace(/\[DOSSIER_CRITIQUE\][\s\S]*?(?:\[\/DOSSIER_CRITIQUE\]|$)/gi, '')
         .replace(/\[PROTAGONIST(?::[^\n\]]+)?\][\s\S]*?(?:\[\/PROTAGONIST\]|$)/gi, '')
+        .replace(/\[PARTY_MEMBER(?::[^\n\]]+)?\][\s\S]*?(?:\[\/PARTY_MEMBER\]|$)/gi, '')
         .replace(/\[NPC(?::[^\n\]]+)?\][\s\S]*?(?:\[\/NPC\]|$)/gi, '')
         .replace(/\[MONSTER(?::[^\n\]]+)?\][\s\S]*?(?:\[\/MONSTER\]|$)/gi, '')
         .replace(/\[MAP(?::[^\n\]]+)?\][\s\S]*?(?:\[\/MAP\]|$)/gi, '')
@@ -54,9 +55,9 @@ export function stripConciergeStateBlocks(text) {
         .replace(/\[CONFIG\][\s\S]*?(?:\[\/CONFIG\]|$)/gi, '')
         .replace(/\[WORLD_RULES?\][\s\S]*?(?:\[\/WORLD_RULES?\]|$)/gi, '')
         .replace(/\[(?:CUSTOM_MODULE|GAME_SYSTEM)\][\s\S]*?(?:\[\/(?:CUSTOM_MODULE|GAME_SYSTEM)\]|$)/gi, '')
-        .replace(/\[REMOVE_(?:NPC|MONSTER|MAP|FACTION|WORLD_RULE):[^\n\]]+\]/gi, '')
+        .replace(/\[REMOVE_(?:PARTY_MEMBER|NPC|MONSTER|MAP|FACTION|WORLD_RULE):[^\n\]]+\]/gi, '')
         .replace(/\[REMOVE_(?:CUSTOM_MODULE|GAME_SYSTEM)\]/gi, '')
-        .replace(/\[(?:CLEAR_NPCS|CLEAR_MONSTERS|CLEAR_MAPS|CLEAR_FACTIONS|CLEAR_WORLD_RULES)\]/gi, '')
+        .replace(/\[(?:CLEAR_PARTY|CLEAR_NPCS|CLEAR_MONSTERS|CLEAR_MAPS|CLEAR_FACTIONS|CLEAR_WORLD_RULES)\]/gi, '')
         .replace(/\[(?:RECALIBRATE_RULESET|DESIGN_GAME_SYSTEM):[^\n\]]*\]/gi, '')
         .replace(/\[NOOP\][\s\S]*?(?:\[\/NOOP\]|$)/gi, '')
         .replace(/\[BUILDER_REPORT:[^\n\]]+\]/gi, '')
@@ -249,7 +250,7 @@ export function matchDossierSectionBlocks(raw, tagRegexStr, closeTagRegexStr) {
 export function normalizeMalformedDossierClosers(text) {
     if (!text || typeof text !== 'string') return text;
     return text.replace(
-        /^[ \t]*\/(UPDATE_DOSSIER|CONCIERGE_STATE|NOOP|PROTAGONIST|NPC|MONSTER|MAP|FACTION|KICK|CYOA|CONFIG|CONTEMPLATION|WORLD_RULES?|CUSTOM_MODULE|GAME_SYSTEM|FRAMING|CANON_UPDATE|CANON_ENTRY|UPSERT_CANON_ENTRY|REMOVE_CANON|DISABLE_CANON|ENABLE_CANON)[ \t]*$/gim,
+        /^[ \t]*\/(UPDATE_DOSSIER|CONCIERGE_STATE|NOOP|PROTAGONIST|PARTY_MEMBER|NPC|MONSTER|MAP|FACTION|KICK|CYOA|CONFIG|CONTEMPLATION|WORLD_RULES?|CUSTOM_MODULE|GAME_SYSTEM|FRAMING|CANON_UPDATE|CANON_ENTRY|UPSERT_CANON_ENTRY|REMOVE_CANON|DISABLE_CANON|ENABLE_CANON)[ \t]*$/gim,
         (_, tag) => `[/${tag.toUpperCase()}]`,
     );
 }

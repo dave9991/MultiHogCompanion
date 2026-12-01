@@ -32,6 +32,7 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
     const { includeCyoa = true } = options;
     const meta = dossier.meta || {};
     const p = dossier.protagonist || {};
+    const party = dossier.party || [];
     const npcs = dossier.npcs || [];
     const monsters = dossier.monsters || [];
     const maps = dossier.maps || [];
@@ -47,8 +48,8 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
         : (p.equipment ? splitEquipmentIntoGearList(p.equipment) : (p.gear || []));
     let gearMd = effectiveGear.map(g => `* ${g}`).join('\n') || '* Basic equipment.';
 
-    let npcsMd = npcs.length
-        ? npcs.map(n => {
+    const formatCastEntriesMd = (list, emptyText) => (list.length
+        ? list.map(n => {
             const standingsLine = (n.friendship !== undefined || n.affection !== undefined)
                 ? `\n* **Standings:** Friendship ${n.friendship >= 0 ? '+' : ''}${n.friendship || 0} · Affection ${n.affection >= 0 ? '+' : ''}${n.affection || 0}`
                 : '';
@@ -61,8 +62,11 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
             const statusPart = n.status ? `\n* **Status:** ${n.status}` : (n.harm?.current > 0 ? '\n* **Status:** (-) Wounded' : '');
             const archetypePart = n.archetype ? `\n* **Archetype:** ${n.archetype}` : '';
             const genderPart = n.gender ? `\n* **Gender:** ${n.gender}` : '';
+            const hpPart = n.hp !== undefined && n.hp !== null && n.hp !== '' ? `\n* **HP:** ${n.hp}` : '';
+            const acPart = n.ac !== undefined && n.ac !== null && n.ac !== '' ? `\n* **AC:** ${n.ac}` : '';
+            const attacksPart = n.attacks ? `\n* **Attacks:** ${Array.isArray(n.attacks) ? n.attacks.join(', ') : n.attacks}` : '';
             return `### 👤 ${n.name}
-* **Role:** ${n.role || 'Ally'}${archetypePart}${genderPart}${n.species ? `\n* **Species:** ${n.species}` : ''}${harmPart}${statusPart}${condPart}
+* **Role:** ${n.role || 'Ally'}${archetypePart}${genderPart}${n.species ? `\n* **Species:** ${n.species}` : ''}${hpPart}${acPart}${attacksPart}${harmPart}${statusPart}${condPart}
 * **Appearance:** ${n.appearance || 'None specified'}${n.equipment ? `\n* **Equipment:** ${n.equipment}` : ''}
 * **Demeanor:** ${n.demeanor || 'None specified'}
 * **Relationship:** ${n.relationship || 'Allied with protagonist'}${standingsLine}
@@ -70,7 +74,12 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
 * **Moves/Boons:** ${n.movesOrBoons || 'None'}
 * **Notes:** ${n.notes || 'None'}`;
         }).join('\n\n')
-        : '_No supporting NPCs staged yet._';
+        : emptyText);
+
+    const partySectionMd = party.length
+        ? `\n\n---\n\n## 🛡️ Starting Party:\n${formatCastEntriesMd(party, '_No starting party members._')}`
+        : '';
+    const npcsMd = formatCastEntriesMd(npcs, '_No supporting NPCs staged yet._');
 
     let monstersMd = monsters.length
         ? monsters.map(m => {
@@ -210,7 +219,7 @@ ${systemLine}${knobsLine}
 
 ---
 
-${protagonistSection}
+${protagonistSection}${partySectionMd}
 
 ---
 
@@ -444,11 +453,11 @@ export function parseMarkdownToDossier(markdown) {
         if (lines.length) dossier.protagonist.negativeTags = lines;
     }
 
-    // 6b. Supporting NPCs / Allies
-    const npcSection = markdown.match(/##\s*(?:👥\s*)?Supporting Cast[^\n]*:\s*([\s\S]*?)(?=\n##[^#]|\n---|Ref:|$)/i);
-    if (npcSection) {
-        const npcBlocks = npcSection[1].split(/###\s*(?:👤\s*)?/);
-        for (const block of npcBlocks) {
+    // 6b. Starting Party & Supporting NPCs / Allies
+    const parseCastSectionToList = (sectionText, targetList, defaultRole = 'Ally') => {
+        if (!sectionText) return;
+        const blocks = sectionText.split(/###\s*(?:👤\s*)?/);
+        for (const block of blocks) {
             const lines = block.trim().split('\n');
             const name = lines[0]?.trim();
             if (!name || name.startsWith('_No')) continue;
@@ -464,13 +473,15 @@ export function parseMarkdownToDossier(markdown) {
             const flawsM = block.match(/\*\s*\*\*Flaws:\*\*\s*([^\n\r]+)/i);
             const boonsM = block.match(/\*\s*\*\*Moves\/Boons:\*\*\s*([^\n\r]+)/i);
             const notesM = block.match(/\*\s*\*\*Notes:\*\*\s*([^\n\r]+)/i);
-
             const genderM = block.match(/\*\s*\*\*Gender:\*\*\s*([^\n\r]+)/i);
             const speciesM = block.match(/\*\s*\*\*Species:\*\*\s*([^\n\r]+)/i);
             const equipM = block.match(/\*\s*\*\*Equipment:\*\*\s*([^\n\r]+)/i);
             const archM = block.match(/\*\s*\*\*Archetype:\*\*\s*([^\n\r]+)/i);
+            const hpM = block.match(/\*\s*\*\*HP:\*\*\s*([^\n\r]+)/i);
+            const acM = block.match(/\*\s*\*\*AC:\*\*\s*([^\n\r]+)/i);
+            const attacksM = block.match(/\*\s*\*\*Attacks:\*\*\s*([^\n\r]+)/i);
 
-            const role = roleM ? roleM[1].trim() : 'Ally';
+            const role = roleM ? roleM[1].trim() : defaultRole;
             const relText = relM ? relM[1].trim() : '';
             let fVal = 0;
             let aVal = 0;
@@ -483,7 +494,7 @@ export function parseMarkdownToDossier(markdown) {
                 aVal = inferred.affection;
             }
 
-            dossier.npcs.push({
+            const entry = {
                 name,
                 role,
                 gender: genderM ? genderM[1].trim() : '',
@@ -502,8 +513,23 @@ export function parseMarkdownToDossier(markdown) {
                 movesOrBoons: boonsM ? boonsM[1].trim() : '',
                 notes: notesM ? notesM[1].trim() : '',
                 portraitSrc: null,
-            });
+            };
+            if (hpM) entry.hp = hpM[1].trim();
+            if (acM) entry.ac = acM[1].trim();
+            if (attacksM) entry.attacks = attacksM[1].trim();
+            targetList.push(entry);
         }
+    };
+
+    const partySection = markdown.match(/##\s*(?:🛡️\s*)?Starting Party[^\n]*:\s*([\s\S]*?)(?=\n##[^#]|\n---|Ref:|$)/i);
+    if (partySection) {
+        dossier.party = dossier.party || [];
+        parseCastSectionToList(partySection[1], dossier.party, 'Companion');
+    }
+
+    const npcSection = markdown.match(/##\s*(?:👥\s*)?Supporting Cast[^\n]*:\s*([\s\S]*?)(?=\n##[^#]|\n---|Ref:|$)/i);
+    if (npcSection) {
+        parseCastSectionToList(npcSection[1], dossier.npcs, 'Ally');
     }
 
     // 7. Monsters

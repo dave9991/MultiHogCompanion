@@ -322,16 +322,24 @@ export function renderBlueprintDeckDom({
 
     // Supporting Cast & Allies (NPCs) Card
     $('#mhc_deck_npc_count').text(npcs.length);
+    const partyMembers = Array.isArray(activeDossier.party) ? activeDossier.party : [];
+    const partyList = $('#mhc_deck_party_list');
+    $('#mhc_deck_party_count').text(partyMembers.length);
+
     const npcList = $('#mhc_deck_npcs_list');
-    npcList.empty();
-    if (npcs.length) {
-        npcs.forEach(n => {
+    const renderCastDeckList = (listEl, items, kind, emptyText) => {
+        listEl.empty();
+        if (!items.length) {
+            listEl.append(`<div class="mhc-empty-hint">${emptyText}</div>`);
+            return;
+        }
+        items.forEach(n => {
             const { cleanName, badgeHtml: tagBadge } = formatBlueprintNameWithBadge(n.name, {
                 badgeBg: 'rgba(59, 130, 246, 0.15)',
                 badgeBorder: 'rgba(59, 130, 246, 0.4)',
                 badgeColor: '#93c5fd',
             });
-            const role = n.role || 'Ally';
+            const role = n.role || (kind === 'party' ? 'Companion' : 'Ally');
             const demeanor = n.demeanor ? ` · <i>${n.demeanor}</i>` : '';
             const app = n.appearance ? `<div style="font-size: 0.8em; opacity: 0.85;"><b>Look:</b> ${escapeHtml(n.appearance)}</div>` : '';
             const rel = n.relationship ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Bond:</b> ${escapeHtml(n.relationship)}</div>` : '';
@@ -376,13 +384,22 @@ export function renderBlueprintDeckDom({
                 `;
             }
 
-            npcList.append(`
+            const moveBtn = ((cfg.partyMode || 'squad') !== 'solo')
+                ? (kind === 'party'
+                    ? `<button type="button" class="menu_button mhc-deck-move-party-btn" data-move-dir="to-npc" data-move-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #93c5fd; border-color: rgba(59,130,246,0.35); margin-left: auto; margin-right: 4px;" title="Move to World NPCs (not in Turn 1 [PARTY])">→ NPC</button>`
+                    : `<button type="button" class="menu_button mhc-deck-move-party-btn" data-move-dir="to-party" data-move-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #34d399; border-color: rgba(16,185,129,0.35); margin-left: auto; margin-right: 4px;" title="Promote to Starting Party (joins Turn 1 [PARTY])">+ Party</button>`)
+                : '';
+            const removeMargin = moveBtn ? 'margin-right: 4px;' : 'margin-left: auto; margin-right: 4px;';
+            const icon = kind === 'party' ? '🛡️' : '👤';
+
+            listEl.append(`
                 <div class="mhc-deck-item collapsible">
                     <div class="mhc-deck-item-header">
                         <div class="mhc-deck-item-title" style="color: var(--mhc-accent, #3b82f6);">
-                            👤 ${escapeHtml(cleanName)} <span class="mhc-pill" style="font-size: 0.72em;">${role}</span>${tagBadge}${woundBadge}${demeanor}
+                            ${icon} ${escapeHtml(cleanName)} <span class="mhc-pill" style="font-size: 0.72em;">${role}</span>${tagBadge}${woundBadge}${demeanor}
                         </div>
-                        <button type="button" class="menu_button mhc-deck-remove-item-btn" data-remove-kind="npc" data-remove-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #f87171; border-color: rgba(239,68,68,0.3); margin-left: auto; margin-right: 4px;" title="Remove NPC">✕</button>
+                        ${moveBtn}
+                        <button type="button" class="menu_button mhc-deck-remove-item-btn" data-remove-kind="${kind}" data-remove-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #f87171; border-color: rgba(239,68,68,0.3); ${removeMargin}" title="Remove">✕</button>
                         <span class="mhc-deck-item-toggle">▼</span>
                     </div>
                     <div class="mhc-deck-item-detail">
@@ -398,9 +415,10 @@ export function renderBlueprintDeckDom({
                 </div>
             `);
         });
-    } else {
-        npcList.append('<div class="mhc-empty-hint">No supporting NPCs queued yet.</div>');
-    }
+    };
+
+    renderCastDeckList(partyList, partyMembers, 'party', 'No starting party members — companions can still be recruited in play.');
+    renderCastDeckList(npcList, npcs, 'npc', 'No supporting NPCs queued yet.');
 
     // Adversaries & Monsters Card
     $('#mhc_deck_monster_count').text(monsters.length);
@@ -665,6 +683,11 @@ export function renderBlueprintDeckDom({
         $('.mhc-card-system').show();
         $('.mhc-card-dials').show();
         $('.mhc-card-char').show();
+        if ((activeDossier?.config?.partyMode || 'squad') !== 'solo') {
+            $('.mhc-card-party').show();
+        } else {
+            $('.mhc-card-party').hide();
+        }
         $('.mhc-card-npcs').show();
         $('.mhc-card-monsters').show();
         $('.mhc-card-maps').show();
@@ -697,6 +720,11 @@ export function renderBlueprintDeckDom({
                 $('.mhc-card-kick').show();
                 $('.mhc-card-maps').show();
                 $('.mhc-card-monsters').show();
+                if ((activeDossier?.config?.partyMode || 'squad') !== 'solo') {
+                    $('.mhc-card-party').show();
+                } else {
+                    $('.mhc-card-party').hide();
+                }
                 $('.mhc-card-npcs').show();
                 $('.mhc-card-factions').show();
                 $('#mhc_adventure_ruleset_gate_hint').hide();

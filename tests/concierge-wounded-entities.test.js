@@ -105,7 +105,7 @@ weakness: Fire
         startingMoves: ['Act Under Fire (+Cool)'],
         gear: ['Service Pistol (2 Harm)'],
     };
-    dossier.npcs = [
+    dossier.party = [
         {
             name: 'Marta',
             role: 'Traveling Companion',
@@ -160,7 +160,7 @@ weakness: Fire
         conditions: ['(-) Concussed'],
         status: '(-) Wounded',
     };
-    dossier.npcs = [
+    dossier.party = [
         {
             name: 'Marta',
             role: 'Traveling Companion',

@@ -215,6 +215,7 @@ interface DossierConfig {
 interface CompanionDossier {
     meta: DossierMeta;
     protagonist: DossierProtagonist;
+    party?: DossierNpc[];
     npcs: DossierNpc[];
     monsters: DossierMonster[];
     maps: DossierMapSite[];

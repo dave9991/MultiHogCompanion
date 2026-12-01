@@ -28,7 +28,7 @@ import {
     splitNameAndEmbeddedArchetype,
     flattenArchetypeParens,
 } from './character-creator-sanitizer.js';
-import { isAlliedCompanionRole } from './pbta-ruleset.js';
+import { isAlliedCompanionRole, resolveStartingPartyMembers } from './pbta-ruleset.js';
 
 /**
  * Normalizes pool display labels to canonical object keys (e.g. "Torch & Supplies" -> "torch_and_supplies").
@@ -938,10 +938,14 @@ export function formatInitialFaeMemo(faeStateOrGenreKey = 'cosmic_horror', optio
 
     // Fold companions into [CHARACTER] positive tags per Zero-Bookkeeping Model (Section 2.4)
     let companions = [];
-    if (isObj && faeStateOrGenreKey.config?.partyMode !== 'solo' && Array.isArray(faeStateOrGenreKey.npcs)) {
-        companions = faeStateOrGenreKey.npcs.filter(n =>
-            n && n.name && isAlliedCompanionRole(n.role || 'companion', { extraAlliedRe: /\b(?:friend|crew|squad)\b/i })
-        );
+    if (isObj && faeStateOrGenreKey.config?.partyMode !== 'solo') {
+        companions = Array.isArray(faeStateOrGenreKey.party)
+            ? resolveStartingPartyMembers(faeStateOrGenreKey)
+            : (Array.isArray(faeStateOrGenreKey.npcs)
+                ? faeStateOrGenreKey.npcs.filter(n =>
+                    n && n.name && isAlliedCompanionRole(n.role || 'companion', { extraAlliedRe: /\b(?:friend|crew|squad)\b/i })
+                )
+                : []);
         if (companions.length > 0) {
             state.character = state.character || {};
             if (!Array.isArray(state.character.positive_tags)) {

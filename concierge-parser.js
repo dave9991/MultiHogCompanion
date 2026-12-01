@@ -133,6 +133,7 @@ export function createEmptyDossier(ruleset = 'pbta', genreKey = null) {
             createdAt: Date.now(),
         },
         protagonist: adapter.createEmptyProtagonist(systemKey),
+        party: [],
         npcs: [],
         monsters: [],
         maps: [],
@@ -592,10 +593,9 @@ The Kick: Unset
         lines.push('Protagonist: Unset');
     }
 
-    if (npcs.length) {
-        lines.push(`NPCs (${npcs.length}):`);
-        npcs.forEach(n => {
-            lines.push('[NPC]');
+    const formatNpcEntries = (list, tagName) => {
+        list.forEach(n => {
+            lines.push(`[${tagName}]`);
             lines.push(`name: ${cleanContextName(n.name)}`);
             const fields = [
                 ['role', n.role], ['archetype', n.archetype], ['gender', n.gender], ['species', n.species], ['appearance', n.appearance],
@@ -606,6 +606,9 @@ The Kick: Unset
                 ['affection', n.affection !== undefined ? n.affection : null],
                 ['moves_or_boons', n.movesOrBoons], ['notes', n.notes],
             ];
+            if (n.hp !== undefined && n.hp !== null && n.hp !== '') fields.push(['hp', n.hp]);
+            if (n.ac !== undefined && n.ac !== null && n.ac !== '') fields.push(['ac', n.ac]);
+            if (n.attacks) fields.push(['attacks', Array.isArray(n.attacks) ? n.attacks.join(', ') : n.attacks]);
             if (n.harm) {
                 const curH = parseInt(n.harm.current, 10) || 0;
                 const maxH = parseInt(n.harm.max, 10) || 5;
@@ -617,8 +620,23 @@ The Kick: Unset
             }
             if (n.status) fields.push(['status', n.status]);
             fields.forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') lines.push(`${k}: ${v}`); });
-            lines.push('[/NPC]');
+            lines.push(`[/${tagName}]`);
         });
+    };
+
+    const partyMembers = Array.isArray(dossier.party) ? dossier.party : [];
+    if ((cfg.partyMode || 'squad') !== 'solo') {
+        if (partyMembers.length) {
+            lines.push(`Starting Party (${partyMembers.length}):`);
+            formatNpcEntries(partyMembers, 'PARTY_MEMBER');
+        } else {
+            lines.push('Starting Party: None (party recruitable in play)');
+        }
+    }
+
+    if (npcs.length) {
+        lines.push(`NPCs (${npcs.length}):`);
+        formatNpcEntries(npcs, 'NPC');
     } else {
         lines.push('NPCs: None');
     }
@@ -849,7 +867,7 @@ export function applyDossierUpdates(text, dossier, options = {}) {
             return fallbackResult;
         }
         // Fallback: check if text contains standalone line-start blocks or explicitly closed blocks directly
-        const hasDirectBlocks = /(?:^|\n)[ \t]*\[(?:CONTEMPLATION|FRAMING|CANON_UPDATE|CANON_ENTRY|UPSERT_CANON_ENTRY|CONFIG|CYOA|PROTAGONIST|NPC|MONSTER|MAP|FACTION|KICK|WORLD_RULES?|CUSTOM_MODULE|GAME_SYSTEM|DESIGN_GAME_SYSTEM|RECALIBRATE_RULESET|REMOVE_NPC|REMOVE_MONSTER|REMOVE_MAP|REMOVE_FACTION|REMOVE_WORLD_RULE|REMOVE_CUSTOM_MODULE|REMOVE_GAME_SYSTEM|REMOVE_CANON|DISABLE_CANON|ENABLE_CANON|CLEAR_NPCS|CLEAR_MONSTERS|CLEAR_MAPS|CLEAR_FACTIONS|CLEAR_WORLD_RULES)(?::[^\n\]]+)?\][ \t]*(?:\r?\n|$)/i.test(cleanedText);
+        const hasDirectBlocks = /(?:^|\n)[ \t]*\[(?:CONTEMPLATION|FRAMING|CANON_UPDATE|CANON_ENTRY|UPSERT_CANON_ENTRY|CONFIG|CYOA|PROTAGONIST|PARTY_MEMBER|NPC|MONSTER|MAP|FACTION|KICK|WORLD_RULES?|CUSTOM_MODULE|GAME_SYSTEM|DESIGN_GAME_SYSTEM|RECALIBRATE_RULESET|REMOVE_PARTY_MEMBER|REMOVE_NPC|REMOVE_MONSTER|REMOVE_MAP|REMOVE_FACTION|REMOVE_WORLD_RULE|REMOVE_CUSTOM_MODULE|REMOVE_GAME_SYSTEM|REMOVE_CANON|DISABLE_CANON|ENABLE_CANON|CLEAR_PARTY|CLEAR_NPCS|CLEAR_MONSTERS|CLEAR_MAPS|CLEAR_FACTIONS|CLEAR_WORLD_RULES)(?::[^\n\]]+)?\][ \t]*(?:\r?\n|$)/i.test(cleanedText);
         if (hasDirectBlocks) {
             raw = cleanedText;
         }
@@ -891,6 +909,7 @@ export function applyDossierUpdates(text, dossier, options = {}) {
     const framingBlocks = matchDossierSectionBlocks(raw, 'FRAMING', 'FRAMING');
     const canonEntryBlocks = matchDossierSectionBlocks(raw, '(?:CANON_(?:ENTRY|UPDATE)|UPSERT_CANON_ENTRY)(?::\\s*([^\\]\\r\\n]+))?', '(?:CANON_(?:ENTRY|UPDATE)|UPSERT_CANON_ENTRY)');
     const protoBlocks = matchDossierSectionBlocks(raw, 'PROTAGONIST', 'PROTAGONIST');
+    const partyBlocks = matchDossierSectionBlocks(raw, 'PARTY_MEMBER(?::\\s*([^\\]\\r\\n]+))?', 'PARTY_MEMBER');
     const npcBlocks = matchDossierSectionBlocks(raw, 'NPC(?::\\s*([^\\]\\r\\n]+))?', 'NPC');
     const monsterBlocks = matchDossierSectionBlocks(raw, 'MONSTER(?::\\s*([^\\]\\r\\n]+))?', 'MONSTER');
     const mapBlocks = matchDossierSectionBlocks(raw, 'MAP(?::\\s*([^\\]\\r\\n]+))?', 'MAP');
@@ -907,6 +926,7 @@ export function applyDossierUpdates(text, dossier, options = {}) {
         framingBlocks,
         canonEntryBlocks,
         protoBlocks,
+        partyBlocks,
         npcBlocks,
         monsterBlocks,
         mapBlocks,
@@ -1479,158 +1499,186 @@ export function applyDossierUpdates(text, dossier, options = {}) {
         }
     }
 
-    // ── 3. Supporting NPCs / Allies ─────────────────────────────────────────────
-    updated.npcs = updated.npcs || [];
+    // ── 3. Supporting NPCs & Starting Party Members ─────────────────────────────
+    updated.party = Array.isArray(updated.party) ? updated.party : [];
+    updated.npcs = Array.isArray(updated.npcs) ? updated.npcs : [];
 
-    // Check for explicit clear / removal
-    if (allowAdventureEntities && (/\[CLEAR_NPCS\]/i.test(raw) || /clear_npcs\s*:\s*true/i.test(raw))) {
-        if (updated.npcs.length > 0) {
-            changes.push(`Cleared all ${updated.npcs.length} NPCs`);
-            updated.npcs = [];
+    const applyCharacterListBlocks = ({ blocks, listKey, otherKey, entityLabel, clearPattern, removePattern }) => {
+        if (!allowAdventureEntities) return;
+
+        if (clearPattern.test(raw) && updated[listKey].length > 0) {
+            changes.push(`Cleared all ${updated[listKey].length} ${entityLabel}s`);
+            updated[listKey] = [];
         }
-    }
 
-    const removeNpcMatches = allowAdventureEntities ? raw.matchAll(/(?:\[REMOVE_NPC:\s*([^\]]+)\]|remove_npc\s*:\s*([^\n\r]+))/gi) : [];
-    for (const rm of removeNpcMatches) {
-        const targetName = cleanTargetName(rm[1] || rm[2] || '');
-        if (targetName) {
-            const beforeLen = updated.npcs.length;
-            updated.npcs = updated.npcs.filter(n => !entityNamesMatch(n.name, targetName));
-            if (updated.npcs.length < beforeLen) {
-                changes.push(`Removed NPC "${targetName}"`);
+        for (const rm of raw.matchAll(removePattern)) {
+            const targetName = cleanTargetName(rm[1] || rm[2] || '');
+            if (targetName) {
+                const beforeLen = updated[listKey].length;
+                updated[listKey] = updated[listKey].filter(n => !entityNamesMatch(n.name, targetName));
+                if (updated[listKey].length < beforeLen) {
+                    changes.push(`Removed ${entityLabel} "${targetName}"`);
+                }
             }
         }
-    }
 
-    for (const match of (allowAdventureEntities ? npcBlocks : [])) {
-        const inlineName = match.inlineArg?.trim();
-        const nBlock = match.content;
-        const kv = parseKeyValueLines(nBlock);
-        if (!kv.name && inlineName) kv.name = inlineName;
-        kv.name = canonicalizeResolvedName(cleanTargetName(kv.name));
-        if (!kv.name) continue;
+        for (const match of blocks) {
+            const inlineName = match.inlineArg?.trim();
+            const nBlock = match.content;
+            const kv = parseKeyValueLines(nBlock);
+            if (!kv.name && inlineName) kv.name = inlineName;
+            kv.name = canonicalizeResolvedName(cleanTargetName(kv.name));
+            if (!kv.name) continue;
 
-        // Check if this NPC block requests removal
-        if (kv.action === 'remove' || kv.remove === 'true' || kv.status === 'remove') {
-            const beforeLen = updated.npcs.length;
-            updated.npcs = updated.npcs.filter(n => !entityNamesMatch(n.name, kv.name));
-            if (updated.npcs.length < beforeLen) {
-                changes.push(`Removed NPC "${kv.name}"`);
+            if (kv.action === 'remove' || kv.remove === 'true' || kv.status === 'remove') {
+                const beforeLen = updated[listKey].length;
+                updated[listKey] = updated[listKey].filter(n => !entityNamesMatch(n.name, kv.name));
+                if (updated[listKey].length < beforeLen) {
+                    changes.push(`Removed ${entityLabel} "${kv.name}"`);
+                }
+                continue;
             }
-            continue;
-        }
 
-        let fVal = kv.friendship !== undefined ? clampRelationshipScore(kv.friendship) : null;
-        let aVal = kv.affection !== undefined ? clampRelationshipScore(kv.affection) : null;
-        if (fVal === null && aVal === null) {
-            const inferred = inferStartingNpcRelationships(kv.role, kv.relationship);
-            fVal = inferred.friendship;
-            aVal = inferred.affection;
-        } else {
-            fVal = fVal ?? 0;
-            aVal = aVal ?? 0;
-        }
-
-        let nHarm = null;
-        if (kv.harm) {
-            const slashMatch = String(kv.harm).match(/^(\d+)\s*\/\s*(\d+)$/);
-            if (slashMatch) {
-                nHarm = { current: parseInt(slashMatch[1], 10), max: parseInt(slashMatch[2], 10), armor: 0 };
+            let fVal = kv.friendship !== undefined ? clampRelationshipScore(kv.friendship) : null;
+            let aVal = kv.affection !== undefined ? clampRelationshipScore(kv.affection) : null;
+            if (fVal === null && aVal === null) {
+                const inferred = inferStartingNpcRelationships(kv.role, kv.relationship);
+                fVal = inferred.friendship;
+                aVal = inferred.affection;
             } else {
-                const h = parseInt(kv.harm, 10);
-                if (!isNaN(h)) nHarm = { current: 0, max: h, armor: 0 };
+                fVal = fVal ?? 0;
+                aVal = aVal ?? 0;
+            }
+
+            let nHarm = null;
+            if (kv.harm) {
+                const slashMatch = String(kv.harm).match(/^(\d+)\s*\/\s*(\d+)$/);
+                if (slashMatch) {
+                    nHarm = { current: parseInt(slashMatch[1], 10), max: parseInt(slashMatch[2], 10), armor: 0 };
+                } else {
+                    const h = parseInt(kv.harm, 10);
+                    if (!isNaN(h)) nHarm = { current: 0, max: h, armor: 0 };
+                }
+            }
+            if (kv.current_harm !== undefined || kv.harm_current !== undefined || kv.wounds !== undefined) {
+                const cVal = parseInt(kv.current_harm ?? kv.harm_current ?? kv.wounds, 10);
+                if (!isNaN(cVal)) {
+                    nHarm = nHarm || { current: 0, max: 5, armor: 0 };
+                    nHarm.current = cVal;
+                }
+            }
+            if (kv.armor !== undefined) {
+                const armVal = parseInt(kv.armor, 10);
+                if (!isNaN(armVal)) {
+                    nHarm = nHarm || { current: 0, max: 5, armor: 0 };
+                    nHarm.armor = armVal;
+                }
+            }
+
+            const rawNpcConds = parseBulletOrListItems(nBlock, 'conditions');
+            const nConditions = (rawNpcConds.length || kv.conditions)
+                ? sanitizeConditionsList(rawNpcConds.length ? rawNpcConds : kv.conditions)
+                : [];
+
+            const rawNpcSpecies = kv.species || kv.race || '';
+            const cleanNpcSpecies = sanitizeSpeciesValue(rawNpcSpecies) || rawNpcSpecies.trim();
+            const bulletBoons = parseBulletList(nBlock, 'moves_or_boons').concat(parseBulletList(nBlock, 'moves'));
+            const npcMovesOrBoons = kv.moves_or_boons || kv.moves || (bulletBoons.length ? bulletBoons.join('; ') : '');
+            const bulletHabits = parseBulletList(nBlock, 'habits').concat(parseBulletList(nBlock, 'habits_behaviors'), parseBulletList(nBlock, 'behaviors'));
+            const npcHabits = kv.habits || kv.habits_behaviors || kv.behaviors || (bulletHabits.length ? bulletHabits.join('; ') : '');
+            const bulletStrengths = parseBulletList(nBlock, 'strengths');
+            const npcStrengths = kv.strengths || (bulletStrengths.length ? bulletStrengths.join('; ') : '');
+            const bulletFlaws = parseBulletList(nBlock, 'flaws').concat(parseBulletList(nBlock, 'weaknesses'));
+            const npcFlaws = kv.flaws || kv.weaknesses || (bulletFlaws.length ? bulletFlaws.join('; ') : '');
+
+            const npcObj = {
+                name: kv.name,
+                role: kv.role || (listKey === 'party' ? 'Companion' : 'Ally'),
+                gender: kv.gender ? kv.gender.trim() : '',
+                archetype: kv.archetype || kv.playbook || kv.class || '',
+                species: cleanNpcSpecies,
+                appearance: kv.appearance || kv.description || kv.look || '',
+                equipment: kv.equipment || kv.gear || '',
+                demeanor: kv.demeanor || kv.personality || '',
+                background: kv.background || '',
+                habits: npcHabits,
+                strengths: npcStrengths,
+                flaws: npcFlaws,
+                relationship: kv.relationship || '',
+                friendship: fVal,
+                affection: aVal,
+                movesOrBoons: npcMovesOrBoons,
+                notes: kv.notes || '',
+                portraitSrc: null,
+                harm: nHarm,
+                conditions: nConditions,
+                status: kv.status ? kv.status.trim() : (nHarm?.current > 0 ? '(-) Wounded' : ''),
+            };
+            if (kv.hp !== undefined && kv.hp !== '') npcObj.hp = kv.hp;
+            if (kv.ac !== undefined && kv.ac !== '') npcObj.ac = kv.ac;
+            if (kv.attacks !== undefined && kv.attacks !== '') npcObj.attacks = kv.attacks;
+
+            const existingIdx = updated[listKey].findIndex(n => entityNamesMatch(n.name, npcObj.name));
+            if (existingIdx >= 0) {
+                const patch = {};
+                const healedExistingName = canonicalizeResolvedName(updated[listKey][existingIdx].name);
+                if (healedExistingName !== updated[listKey][existingIdx].name) {
+                    patch.name = healedExistingName;
+                }
+                const given = (...ks) => ks.some(k => kv[k] !== undefined && kv[k] !== '');
+                if (given('role')) patch.role = npcObj.role;
+                if (given('gender')) patch.gender = npcObj.gender;
+                if (given('archetype', 'playbook', 'class')) patch.archetype = npcObj.archetype;
+                if (given('species', 'race')) patch.species = npcObj.species;
+                if (given('appearance', 'description', 'look')) patch.appearance = npcObj.appearance;
+                if (given('equipment', 'gear')) patch.equipment = npcObj.equipment;
+                if (given('demeanor', 'personality')) patch.demeanor = npcObj.demeanor;
+                if (given('background')) patch.background = npcObj.background;
+                if (given('habits', 'habits_behaviors', 'behaviors') || bulletHabits.length) patch.habits = npcObj.habits;
+                if (given('strengths') || bulletStrengths.length) patch.strengths = npcObj.strengths;
+                if (given('flaws', 'weaknesses') || bulletFlaws.length) patch.flaws = npcObj.flaws;
+                if (given('relationship')) patch.relationship = npcObj.relationship;
+                if (given('friendship')) patch.friendship = clampRelationshipScore(kv.friendship);
+                if (given('affection')) patch.affection = clampRelationshipScore(kv.affection);
+                if (given('moves_or_boons', 'moves') || bulletBoons.length) patch.movesOrBoons = npcObj.movesOrBoons;
+                if (given('notes')) patch.notes = npcObj.notes;
+                if (given('hp')) patch.hp = npcObj.hp;
+                if (given('ac')) patch.ac = npcObj.ac;
+                if (given('attacks')) patch.attacks = npcObj.attacks;
+                if (given('harm', 'current_harm', 'harm_current', 'wounds', 'armor') && nHarm) patch.harm = nHarm;
+                if (given('conditions') || rawNpcConds.length) patch.conditions = npcObj.conditions;
+                if (given('status')) patch.status = npcObj.status;
+                updated[listKey][existingIdx] = Object.assign({}, updated[listKey][existingIdx], patch);
+                changes.push(`Updated ${entityLabel} "${npcObj.name}" (${updated[listKey][existingIdx].role})`);
+            } else {
+                updated[listKey].push(npcObj);
+                changes.push(`Added ${entityLabel} "${npcObj.name}" (${npcObj.role})`);
+            }
+
+            // Deduplicate across party and npcs so a character never lives in both buckets simultaneously
+            if (otherKey && Array.isArray(updated[otherKey])) {
+                updated[otherKey] = updated[otherKey].filter(n => !entityNamesMatch(n.name, npcObj.name));
             }
         }
-        if (kv.current_harm !== undefined || kv.harm_current !== undefined || kv.wounds !== undefined) {
-            const cVal = parseInt(kv.current_harm ?? kv.harm_current ?? kv.wounds, 10);
-            if (!isNaN(cVal)) {
-                nHarm = nHarm || { current: 0, max: 5, armor: 0 };
-                nHarm.current = cVal;
-            }
-        }
-        if (kv.armor !== undefined) {
-            const aVal = parseInt(kv.armor, 10);
-            if (!isNaN(aVal)) {
-                nHarm = nHarm || { current: 0, max: 5, armor: 0 };
-                nHarm.armor = aVal;
-            }
-        }
+    };
 
-        const rawNpcConds = parseBulletOrListItems(nBlock, 'conditions');
-        const nConditions = (rawNpcConds.length || kv.conditions)
-            ? sanitizeConditionsList(rawNpcConds.length ? rawNpcConds : kv.conditions)
-            : [];
+    applyCharacterListBlocks({
+        blocks: partyBlocks,
+        listKey: 'party',
+        otherKey: 'npcs',
+        entityLabel: 'Party Member',
+        clearPattern: /(?:\[CLEAR_PARTY\]|clear_party\s*:\s*true)/i,
+        removePattern: /(?:\[REMOVE_PARTY_MEMBER:\s*([^\]]+)\]|remove_party_member\s*:\s*([^\n\r]+))/gi,
+    });
 
-        const rawNpcSpecies = kv.species || kv.race || '';
-        const cleanNpcSpecies = sanitizeSpeciesValue(rawNpcSpecies) || rawNpcSpecies.trim();
-        const bulletBoons = parseBulletList(nBlock, 'moves_or_boons').concat(parseBulletList(nBlock, 'moves'));
-        const npcMovesOrBoons = kv.moves_or_boons || kv.moves || (bulletBoons.length ? bulletBoons.join('; ') : '');
-        const bulletHabits = parseBulletList(nBlock, 'habits').concat(parseBulletList(nBlock, 'habits_behaviors'), parseBulletList(nBlock, 'behaviors'));
-        const npcHabits = kv.habits || kv.habits_behaviors || kv.behaviors || (bulletHabits.length ? bulletHabits.join('; ') : '');
-        const bulletStrengths = parseBulletList(nBlock, 'strengths');
-        const npcStrengths = kv.strengths || (bulletStrengths.length ? bulletStrengths.join('; ') : '');
-        const bulletFlaws = parseBulletList(nBlock, 'flaws').concat(parseBulletList(nBlock, 'weaknesses'));
-        const npcFlaws = kv.flaws || kv.weaknesses || (bulletFlaws.length ? bulletFlaws.join('; ') : '');
-
-        const npcObj = {
-            name: kv.name,
-            role: kv.role || 'Ally',
-            gender: kv.gender ? kv.gender.trim() : '',
-            archetype: kv.archetype || kv.playbook || kv.class || '',
-            species: cleanNpcSpecies,
-            appearance: kv.appearance || kv.description || kv.look || '',
-            equipment: kv.equipment || kv.gear || '',
-            demeanor: kv.demeanor || kv.personality || '',
-            background: kv.background || '',
-            habits: npcHabits,
-            strengths: npcStrengths,
-            flaws: npcFlaws,
-            relationship: kv.relationship || '',
-            friendship: fVal,
-            affection: aVal,
-            movesOrBoons: npcMovesOrBoons,
-            notes: kv.notes || '',
-            portraitSrc: null,
-            harm: nHarm,
-            conditions: nConditions,
-            status: kv.status ? kv.status.trim() : (nHarm?.current > 0 ? '(-) Wounded' : ''),
-        };
-
-        const existingIdx = updated.npcs.findIndex(n => entityNamesMatch(n.name, npcObj.name));
-        if (existingIdx >= 0) {
-            // Partial follow-up edit: only overwrite fields the Concierge actually supplied
-            const patch = {};
-            const healedExistingName = canonicalizeResolvedName(updated.npcs[existingIdx].name);
-            if (healedExistingName !== updated.npcs[existingIdx].name) {
-                patch.name = healedExistingName;
-            }
-            const given = (...ks) => ks.some(k => kv[k] !== undefined && kv[k] !== '');
-            if (given('role')) patch.role = npcObj.role;
-            if (given('gender')) patch.gender = npcObj.gender;
-            if (given('archetype', 'playbook', 'class')) patch.archetype = npcObj.archetype;
-            if (given('species', 'race')) patch.species = npcObj.species;
-            if (given('appearance', 'description', 'look')) patch.appearance = npcObj.appearance;
-            if (given('equipment', 'gear')) patch.equipment = npcObj.equipment;
-            if (given('demeanor', 'personality')) patch.demeanor = npcObj.demeanor;
-            if (given('background')) patch.background = npcObj.background;
-            if (given('habits', 'habits_behaviors', 'behaviors') || bulletHabits.length) patch.habits = npcObj.habits;
-            if (given('strengths') || bulletStrengths.length) patch.strengths = npcObj.strengths;
-            if (given('flaws', 'weaknesses') || bulletFlaws.length) patch.flaws = npcObj.flaws;
-            if (given('relationship')) patch.relationship = npcObj.relationship;
-            if (given('friendship')) patch.friendship = clampRelationshipScore(kv.friendship);
-            if (given('affection')) patch.affection = clampRelationshipScore(kv.affection);
-            if (given('moves_or_boons', 'moves') || bulletBoons.length) patch.movesOrBoons = npcObj.movesOrBoons;
-            if (given('notes')) patch.notes = npcObj.notes;
-            if (given('harm', 'current_harm', 'harm_current', 'wounds', 'armor') && nHarm) patch.harm = nHarm;
-            if (given('conditions') || rawNpcConds.length) patch.conditions = npcObj.conditions;
-            if (given('status')) patch.status = npcObj.status;
-            updated.npcs[existingIdx] = Object.assign({}, updated.npcs[existingIdx], patch);
-            changes.push(`Updated NPC "${npcObj.name}" (${npcObj.role})`);
-        } else {
-            updated.npcs.push(npcObj);
-            changes.push(`Added NPC "${npcObj.name}" (${npcObj.role})`);
-        }
-    }
+    applyCharacterListBlocks({
+        blocks: npcBlocks,
+        listKey: 'npcs',
+        otherKey: 'party',
+        entityLabel: 'NPC',
+        clearPattern: /(?:\[CLEAR_NPCS\]|clear_npcs\s*:\s*true)/i,
+        removePattern: /(?:\[REMOVE_NPC:\s*([^\]]+)\]|remove_npc\s*:\s*([^\n\r]+))/gi,
+    });
 
     // ── 4. Monsters / Adversaries ───────────────────────────────────────────────
     updated.monsters = updated.monsters || [];
@@ -2722,39 +2770,44 @@ export function healAndNormalizeDossier(dossier, rawMarkdown = '') {
 
     // 4. Arrays
     dossier.npcs = Array.isArray(dossier.npcs) ? dossier.npcs : [];
-    const dedupedNpcs = [];
-    dossier.npcs.forEach(n => {
-        n.name = canonicalizeResolvedName((n.name || 'Unnamed NPC').trim());
-        n.role = (n.role || 'Ally').trim();
-        if (n.species) {
-            n.species = sanitizeSpeciesValue(n.species) || n.species.trim();
-        }
-        if (n.conditions) {
-            n.conditions = sanitizeConditionsList(n.conditions);
-        }
-        n.friendship = clampRelationshipScore(n.friendship);
-        n.affection = clampRelationshipScore(n.affection);
+    const normalizeNpcList = (rawList, defaultRole = 'Ally') => {
+        const deduped = [];
+        rawList.forEach(n => {
+            n.name = canonicalizeResolvedName((n.name || 'Unnamed NPC').trim());
+            n.role = (n.role || defaultRole).trim();
+            if (n.species) {
+                n.species = sanitizeSpeciesValue(n.species) || n.species.trim();
+            }
+            if (n.conditions) {
+                n.conditions = sanitizeConditionsList(n.conditions);
+            }
+            n.friendship = clampRelationshipScore(n.friendship);
+            n.affection = clampRelationshipScore(n.affection);
 
-        const existing = dedupedNpcs.find(e => entityNamesMatch(e.name, n.name));
-        if (existing) {
-            const hasResolvedToken = (val) => typeof val === 'string' && /\[NAME:\s*.+?,\s*RESOLVED TO:/i.test(val);
-            if (!hasResolvedToken(existing.name) && hasResolvedToken(n.name)) {
-                existing.name = n.name;
-            }
-            for (const [k, v] of Object.entries(n)) {
-                if (k === 'name') continue;
-                const cur = existing[k];
-                const isMissing = cur === undefined || cur === null || cur === '' || (Array.isArray(cur) && cur.length === 0);
-                const hasIncoming = v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0);
-                if (isMissing && hasIncoming) {
-                    existing[k] = v;
+            const existing = deduped.find(e => entityNamesMatch(e.name, n.name));
+            if (existing) {
+                const hasResolvedToken = (val) => typeof val === 'string' && /\[NAME:\s*.+?,\s*RESOLVED TO:/i.test(val);
+                if (!hasResolvedToken(existing.name) && hasResolvedToken(n.name)) {
+                    existing.name = n.name;
                 }
+                for (const [k, v] of Object.entries(n)) {
+                    if (k === 'name') continue;
+                    const cur = existing[k];
+                    const isMissing = cur === undefined || cur === null || cur === '' || (Array.isArray(cur) && cur.length === 0);
+                    const hasIncoming = v !== undefined && v !== null && v !== '' && (!Array.isArray(v) || v.length > 0);
+                    if (isMissing && hasIncoming) {
+                        existing[k] = v;
+                    }
+                }
+            } else {
+                deduped.push(n);
             }
-        } else {
-            dedupedNpcs.push(n);
-        }
-    });
-    dossier.npcs = dedupedNpcs;
+        });
+        return deduped;
+    };
+
+    dossier.party = normalizeNpcList(Array.isArray(dossier.party) ? dossier.party : [], 'Companion');
+    dossier.npcs = normalizeNpcList(Array.isArray(dossier.npcs) ? dossier.npcs : [], 'Ally');
 
     dossier.monsters = Array.isArray(dossier.monsters) ? dossier.monsters : [];
     adapter.normalizeMonsters(dossier.monsters, dossier.meta.systemKey, dossier);

@@ -30,6 +30,7 @@ import {
     buildDossierWorldInfoEntry,
     buildLocationEntry,
     prepareCampaignLorebookDistributions,
+    getMergedDossierNpcList,
     buildMapThreatBrief,
     buildWorldSkeletonEntries,
 } from './concierge-lore-distributor.js';
@@ -479,6 +480,9 @@ export async function prepareSanitizedDossierForFramework(rawDossier, {
     if (dossier.protagonist?.name) {
         dossier.protagonist.name = parseResolvedNameToken(dossier.protagonist.name).cleanName;
     }
+    (dossier.party || []).forEach(n => {
+        if (n.name) n.name = parseResolvedNameToken(n.name).cleanName;
+    });
     (dossier.npcs || []).forEach(n => {
         if (n.name) n.name = parseResolvedNameToken(n.name).cleanName;
     });
@@ -1153,7 +1157,7 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
         // ── 3. Primary Map Architect Generation (Staggered Launch) ─────────────
         const maps = dossier.maps || [];
         const monsters = dossier.monsters || [];
-        const sectionNamesForLaunch = (dossier.npcs?.length || monsters.length)
+        const sectionNamesForLaunch = (dossier.npcs?.length || dossier.party?.length || monsters.length)
             ? await loadMainNpcSectionNames()
             : null;
         if (maps.length) {
@@ -1220,7 +1224,7 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
         }
 
         // ── 4. Register Supporting NPCs (library) & All Partition Lorebooks/Canon/Skeleton ──
-        const npcs = dossier.npcs || [];
+        const npcs = getMergedDossierNpcList(dossier);
         const factions = dossier.factions || [];
         let npcMapping = {};
         onProgress('👥 Distributing cast, locations, lorebooks & world skeleton...', 70);
@@ -1285,7 +1289,13 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
                     rpgSettings.npcRelationshipLog = rpgSettings.npcRelationshipLog || {};
                     rpgSettings.activeRouterKeys = rpgSettings.activeRouterKeys || [];
 
-                    for (const n of (dossier.npcs || [])) {
+                    const partyNameSet = new Set(
+                        (dossier.party || [])
+                            .map(p => (p?.name || '').toLowerCase().trim())
+                            .filter(Boolean)
+                    );
+
+                    for (const n of getMergedDossierNpcList(dossier)) {
                         const cleanName = (n.name || '').toLowerCase().trim();
                         const mapped = npcMapping[cleanName];
                         if (!mapped?.fullId) continue;
@@ -1319,8 +1329,9 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
                             });
                         }
 
-                        // Activate starting companions / mentors on Turn 1 so they appear in [NPC_RELATIONS]
-                        const isAllied = isAlliedCompanionRole(n.role);
+                        // Activate starting party members & traveling companions on Turn 1 so they appear in [NPC_RELATIONS]
+                        const isStartingPartyMember = partyNameSet.has(cleanName);
+                        const isAllied = isStartingPartyMember || isAlliedCompanionRole(n.role);
                         if (isAllied && !rpgSettings.activeRouterKeys.includes(fullId)) {
                             rpgSettings.activeRouterKeys.push(fullId);
                         }

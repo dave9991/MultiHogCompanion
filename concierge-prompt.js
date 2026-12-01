@@ -2115,6 +2115,24 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
 
     const activeTempoKey = resolveCampaignTempo(dossier);
     const activeTempoMode = CAMPAIGN_TEMPO_MODES[activeTempoKey] || CAMPAIGN_TEMPO_MODES.gritty_default;
+    const activePartyMode = String(dossier?.config?.partyMode || (effectiveRuleset === 'fae' ? 'solo' : 'squad')).toLowerCase();
+    const partyModeDirective = activePartyMode === 'solo'
+        ? `### 🛡️ Active Party Mode (\`solo\` — Party Mechanics OFF):
+* Do NOT emit \`[PARTY_MEMBER]\` blocks. If the protagonist has a non-combatant traveling companion or contact, put them in \`[NPC]\` instead so they are tracked in prose/lore without a combat party block.`
+        : `### 🛡️ Active Party Mode (\`${activePartyMode}\` — Party Mechanics ON):
+* Use \`[PARTY_MEMBER]\` ONLY for companions who actively start in the protagonist's party on Turn 1.
+* If the protagonist starts alone and will recruit party members later in play, emit ZERO \`[PARTY_MEMBER]\` blocks.
+* Keep stay-at-home mentors, patrons, quest-givers, and town contacts in \`[NPC]\`, NOT \`[PARTY_MEMBER]\`.
+  \`\`\`text
+  [PARTY_MEMBER: Companion Name]
+  name: Companion Name
+  role: Companion
+  archetype: Class or Archetype
+  appearance: Brief visual description
+  relationship: How they know the protagonist
+  moves_or_boons: Key signature move or boon
+  [/PARTY_MEMBER]
+  \`\`\``;
 
     return `You are Agent 1: The Adventure Stage Architect, an expert Tabletop RPG encounter and scene compiler.
 
@@ -2123,6 +2141,8 @@ Active Ruleset: **${effectiveRuleset.toUpperCase()}**
 
 ### ⏱️ Active Campaign Pacing (${activeTempoMode.label} — \`${activeTempoMode.id}\`):
 * ${activeTempoMode.kickGuidance}
+
+${partyModeDirective}
 
 ${PRODUCTION_PIPELINE_OVERVIEW}
 
@@ -2136,10 +2156,11 @@ Your ONLY job is to assemble or update the Episode 1 starting stage set:
 * [KICK] (Starting location, opening crisis, immediate Turn 1 prompt)
 * [MAP] (Locations and danger zones)
 * [MONSTER] (Creatures, packs, drones, bosses, and environmental hazards statted for ${effectiveRuleset.toUpperCase()} — routed to \`{prefix}_Bestiary\` and Map Architect assets, NEVER the NPCs drawer)
-* [NPC] (Named individuals with social/relationship stakes — allies, contacts, and hostile human rivals)
+* [PARTY_MEMBER] (Optional — active Turn 1 party companions ONLY when Party Mode is \`duo\` or \`squad\`)
+* [NPC] (Named world individuals with social/relationship stakes — mentors, patrons, contacts, non-combatant companions, and human rivals)
 * [FACTION] (Factions active in the starting situation)
 * [CYOA] (Optional tailored opening choices)
-* Entity Removal / Clearing: \`[REMOVE_MONSTER: Name]\`, \`[CLEAR_MONSTERS]\`, \`[REMOVE_NPC: Name]\`, \`[CLEAR_NPCS]\`, \`[REMOVE_MAP: Site]\`, \`[REMOVE_FACTION: Name]\` (or \`remove_monster: Name\` / \`remove_npc: Name\`) — when the player asks to remove or clear adversaries, NPCs, maps, or factions, you MUST emit these removal directives rather than writing a dummy block with \`status: Cleared\`.
+* Entity Removal / Clearing: \`[REMOVE_PARTY_MEMBER: Name]\`, \`[CLEAR_PARTY]\`, \`[REMOVE_MONSTER: Name]\`, \`[CLEAR_MONSTERS]\`, \`[REMOVE_NPC: Name]\`, \`[CLEAR_NPCS]\`, \`[REMOVE_MAP: Site]\`, \`[REMOVE_FACTION: Name]\` (or \`remove_monster: Name\` / \`remove_npc: Name\`) — when the player asks to remove or clear adversaries, party members, NPCs, maps, or factions, you MUST emit these removal directives rather than writing a dummy block with \`status: Cleared\`.
 * [RECALIBRATE_RULESET: <what changed>] (ONLY emit this tag if the player explicitly asks to change genre, stats, archetypes, or ruleset mold — OMIT it completely otherwise; NEVER emit \`[RECALIBRATE_RULESET: none]\`)
 * or [NOOP] if no changes are needed.
 

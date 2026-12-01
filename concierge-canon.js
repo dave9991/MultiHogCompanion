@@ -1750,6 +1750,7 @@ export function snapshotAdventure(dossier) {
         kick: dossier?.theKick || {},
         maps: (dossier?.maps || []).map(m => ({ site: m.site || m.name || '', briefDescription: m.briefDescription || m.prompt || '' })),
         monsters: (dossier?.monsters || []).map(m => ({ name: m.name || '', description: m.description || m.instinct || '' })),
+        party: (dossier?.party || []).map(n => ({ name: n.name || '', role: n.role || '', description: n.description || '' })),
         npcs: (dossier?.npcs || []).map(n => ({ name: n.name || '', role: n.role || '', description: n.description || '' })),
         factions: (dossier?.factions || []).map(f => ({ name: f.name || '', agenda: f.agenda || f.goal || '', standing: f.standing || f.disposition || 'Neutral' })),
     };
@@ -1826,6 +1827,23 @@ export function extractAgnosticAdventureBones(dossier) {
     const cfg = dossier?.config || {};
     const kick = dossier?.theKick || {};
 
+    const mapAgnosticNpc = (n) => ({
+        name: n.name || '',
+        role: n.role || '',
+        gender: n.gender || '',
+        species: n.species || '',
+        appearance: n.appearance || n.description || '',
+        equipment: n.equipment || '',
+        demeanor: n.demeanor || n.personality || '',
+        background: n.background || '',
+        habits: n.habits || '',
+        strengths: n.strengths || '',
+        flaws: n.flaws || '',
+        relationship: n.relationship || '',
+        description: n.description || n.appearance || '',
+        personality: n.personality || n.demeanor || '',
+    });
+
     return {
         title: meta.title || dossier?.title || '',
         premise: meta.premise || dossier?.premise || '',
@@ -1851,22 +1869,8 @@ export function extractAgnosticAdventureBones(dossier) {
             briefDescription: m.briefDescription || m.prompt || m.description || '',
             entrance: m.entrance || '',
         })),
-        npcs: (dossier?.npcs || []).map(n => ({
-            name: n.name || '',
-            role: n.role || '',
-            gender: n.gender || '',
-            species: n.species || '',
-            appearance: n.appearance || n.description || '',
-            equipment: n.equipment || '',
-            demeanor: n.demeanor || n.personality || '',
-            background: n.background || '',
-            habits: n.habits || '',
-            strengths: n.strengths || '',
-            flaws: n.flaws || '',
-            relationship: n.relationship || '',
-            description: n.description || n.appearance || '',
-            personality: n.personality || n.demeanor || '',
-        })),
+        party: (dossier?.party || []).map(mapAgnosticNpc),
+        npcs: (dossier?.npcs || []).map(mapAgnosticNpc),
         monsters: (dossier?.monsters || []).map(m => ({
             name: m.name || '',
             concept: m.description || m.instinct || m.species || '',

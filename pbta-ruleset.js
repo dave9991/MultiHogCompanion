@@ -1414,6 +1414,24 @@ export const CAMPAIGN_TEMPO_MODES = {
 };
 
 /**
+ * Resolves the authoritative starting party members for Turn 1 `[PARTY]` initialization.
+ * - Returns `[]` when `partyMode === 'solo'`.
+ * - When `dossier.party` is explicitly an array, returns its named entries authoritatively
+ *   (so `party: []` never accidentally promotes stay-at-home Mentors/Patrons).
+ * - Falls back to `isAlliedCompanionRole(n.role)` only for legacy dossiers where `dossier.party` is undefined.
+ * @param {object} [dossier]
+ * @returns {Array<object>}
+ */
+export function resolveStartingPartyMembers(dossier = {}) {
+    if (dossier?.config?.partyMode === 'solo') return [];
+    if (Array.isArray(dossier?.party)) {
+        return dossier.party.filter(m => m && m.name);
+    }
+    const npcs = Array.isArray(dossier?.npcs) ? dossier.npcs : [];
+    return npcs.filter(n => n && n.name && isAlliedCompanionRole(n.role));
+}
+
+/**
  * Resolves the canonical 4-stop campaign tempo key from a dossier, config, or overrides object.
  * @param {object} [input]
  * @returns {'action_serial'|'gritty_default'|'slow_burn'|'slice_of_life'}
@@ -1506,6 +1524,34 @@ export function buildCampaignContextSnippets(prefix, overrides = {}, config = {}
             description: `Campaign tempo: ${tempoMode.label}`,
             origin: 'custom',
         });
+    }
+
+    const effectivePartyMode = config?.partyMode || overrides?.partyMode || overrides?.dossier?.config?.partyMode;
+    if (effectivePartyMode === 'solo') {
+        const dossierRef = overrides?.dossier || {};
+        const rawNpcs = Array.isArray(dossierRef.npcs) ? dossierRef.npcs : (Array.isArray(overrides?.npcs) ? overrides.npcs : []);
+        const rawParty = Array.isArray(dossierRef.party) ? dossierRef.party : [];
+        const seenCompanions = new Set();
+        const soloCompanions = [];
+        for (const c of [...rawParty, ...rawNpcs.filter(n => n && n.name && isAlliedCompanionRole(n.role))]) {
+            if (!c?.name) continue;
+            const key = String(c.name).trim().toLowerCase();
+            if (!key || seenCompanions.has(key)) continue;
+            seenCompanions.add(key);
+            soloCompanions.push(String(c.name).trim());
+        }
+        if (soloCompanions.length > 0) {
+            snippets.push({
+                id: `${prefix}_campaign_companion_note`,
+                tag: 'companion_note',
+                content: `<companion_note>\nSolo Mode Traveling Companion(s): ${soloCompanions.join(', ')}.\nParty mechanics are DISABLED for this campaign. Portray these companions in story prose, dialogue, and lorebook/relationship tracking only — do NOT create a [PARTY] block or combat companion stat block for them.\n</companion_note>`,
+                enabled: true,
+                scope: 'chat',
+                icon: 'fa-user-group',
+                description: 'Narrative traveling companion guidance for Solo mode',
+                origin: 'custom',
+            });
+        }
     }
 
     let customModuleTag = null;
@@ -2071,9 +2117,8 @@ export function formatInitialPbtaMemo(dossier) {
     ];
     blocks.push(charLines.join('\n'));
 
-    // 3b. If companion NPCs exist in the dossier and party mode is not solo, initialize [PARTY] block
-    const npcs = dossier.npcs || [];
-    const companions = isSolo ? [] : npcs.filter(n => n && n.name && isAlliedCompanionRole(n.role));
+    // 3b. If starting party members exist and party mode is not solo, initialize [PARTY] block
+    const companions = resolveStartingPartyMembers(dossier);
     if (companions.length > 0) {
         const partyLines = ['[PARTY]'];
         for (let i = 0; i < companions.length; i++) {

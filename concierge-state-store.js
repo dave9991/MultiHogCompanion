@@ -10,6 +10,9 @@
  */
 
 import { createEmptyDossier, isDossierEmptyOrUntouched, healAndNormalizeDossier } from './concierge-parser.js';
+import { snapshotFraming, snapshotCanon, snapshotAdventure } from './concierge-canon.js';
+
+export const LAST_FINALIZED_SNAPSHOT_KEY = 'mhc_concierge_last_finalized_snapshot_v1';
 
 /**
  * Builds a clean Session Zero track state object.
@@ -56,6 +59,7 @@ export class ConciergeStateStore {
     constructor() {
         this.sessionZeroTrack = createEmptySessionZeroTrack();
         this.livingWorldTrack = createEmptyLivingWorldTrack();
+        this.lastFinalizedSnapshot = null;
     }
 
     /**
@@ -152,7 +156,7 @@ export class ConciergeStateStore {
      * @param {object} healedDossier
      * @returns {object}
      */
-    hydrateLivingWorld(chatId, healedDossier) {
+    hydrateLivingWorld(chatId, healedDossier, options = {}) {
         const track = this.livingWorldTrack;
         track.chatId = chatId;
         track.dossier = healedDossier;
@@ -161,9 +165,11 @@ export class ConciergeStateStore {
         track.campaignTitle = (track.dossier.meta?.title || '').trim();
         track.dossier._originChatId = chatId;
         track.dossier._originCampaignTitle = track.campaignTitle;
-        track.stagedCanonEntries = Array.isArray(track.dossier.canonLorebookEntries)
-            ? [...track.dossier.canonLorebookEntries]
-            : [];
+        track.stagedCanonEntries = (Array.isArray(options?.stagedCanonEntries) && options.stagedCanonEntries.length > 0)
+            ? JSON.parse(JSON.stringify(options.stagedCanonEntries))
+            : (Array.isArray(track.dossier.canonLorebookEntries)
+                ? [...track.dossier.canonLorebookEntries]
+                : []);
 
         if (!track.chatHistory.length) {
             const isFae = track.dossier.meta?.ruleset === 'fae';
@@ -188,9 +194,10 @@ export class ConciergeStateStore {
     /**
      * Clones an active campaign dossier into `sessionZeroTrack` for branching into a new adventure.
      * @param {object} sourceDossier
+     * @param {object} [options={}]
      * @returns {object}
      */
-    forkToSessionZero(sourceDossier) {
+    forkToSessionZero(sourceDossier, options = {}) {
         const clone = JSON.parse(JSON.stringify(sourceDossier));
         delete clone._originChatId;
         delete clone._originCampaignTitle;
@@ -210,7 +217,9 @@ export class ConciergeStateStore {
             adventure: true,
             character: true,
         };
-        track.stagedCanonEntries = Array.isArray(clone.canonLorebookEntries) ? [...clone.canonLorebookEntries] : [];
+        track.stagedCanonEntries = (Array.isArray(options?.stagedCanonEntries) && options.stagedCanonEntries.length > 0)
+            ? JSON.parse(JSON.stringify(options.stagedCanonEntries))
+            : (Array.isArray(clone.canonLorebookEntries) ? [...clone.canonLorebookEntries] : []);
         track.attachedSources = [];
         track.lastSyncedSnapshots = { framing: null, canon: null, adventure: null };
         track.rulesetConfirmed = false;
@@ -224,6 +233,124 @@ export class ConciergeStateStore {
             character: [],
         };
         return track;
+    }
+
+    /**
+     * Reopens a finalized campaign back into the full 4-tab Session Zero Concierge,
+     * preserving its exact original title, confirmed ruleset, and rehydrated Canon entries
+     * so the user can tweak any tab, import more lore, and re-finalize cleanly.
+     *
+     * @param {object} sourceDossier
+     * @param {object} [options={}]
+     * @returns {object}
+     */
+    reopenInSessionZero(sourceDossier, options = {}) {
+        const clone = healAndNormalizeDossier(JSON.parse(JSON.stringify(sourceDossier)));
+        delete clone._originChatId;
+        delete clone._originCampaignTitle;
+        clone.meta = clone.meta || {};
+        delete clone.meta.chatId;
+        clone.meta.rulesetConfirmed = true;
+
+        const stagedCanon = (Array.isArray(options?.stagedCanonEntries) && options.stagedCanonEntries.length > 0)
+            ? JSON.parse(JSON.stringify(options.stagedCanonEntries))
+            : (Array.isArray(clone.canonLorebookEntries) ? JSON.parse(JSON.stringify(clone.canonLorebookEntries)) : []);
+
+        const track = this.sessionZeroTrack;
+        track.dossier = clone;
+        track.currentAdventureStep = options.initialStep || 'adventure';
+        track.unlockedSteps = {
+            initial: true,
+            canon: true,
+            adventure: true,
+            character: true,
+        };
+        track.stagedCanonEntries = stagedCanon;
+        track.attachedSources = Array.isArray(options?.attachedSources)
+            ? JSON.parse(JSON.stringify(options.attachedSources))
+            : [];
+        track.lastSyncedSnapshots = options?.lastSyncedSnapshots
+            ? JSON.parse(JSON.stringify(options.lastSyncedSnapshots))
+            : {
+                framing: snapshotFraming(clone),
+                canon: snapshotCanon(stagedCanon, clone?.worldRules?.axioms || []),
+                adventure: snapshotAdventure(clone),
+            };
+        track.rulesetConfirmed = true;
+
+        const titleLabel = clone.meta?.title || 'Campaign';
+        const canonNote = stagedCanon.length > 0 ? ` (${stagedCanon.length} Canon lore entries restored)` : '';
+        const greet = `↩️ **Reopened "${titleLabel}" in Session Zero Concierge${canonNote}!**\n\nAll 4 tabs (\`Initial\`, \`Canon\`, \`Adventure\`, \`Character\`) are unlocked. Tweak any details, import additional lore in Step 2, and click **🚀 Finalize & Launch Campaign** when ready — you'll be prompted to either overwrite & restart fresh or launch as a new version.`;
+        track.chatHistory = [{ role: 'assistant', content: greet }];
+        track.stageChatHistories = {
+            initial: [],
+            canon: [],
+            adventure: [...track.chatHistory],
+            character: [],
+        };
+        return track;
+    }
+
+    /**
+     * Saves a snapshot of the just-finalized Session Zero state (in memory + localStorage)
+     * so the user can recover it in 1 click if they notice something right after clicking Finalize.
+     * @param {object} [snapshot={}]
+     * @returns {object|null}
+     */
+    saveLastFinalizedSnapshot(snapshot = {}) {
+        if (!snapshot?.dossier) return null;
+        const payload = {
+            savedAt: Date.now(),
+            title: snapshot.dossier?.meta?.title || 'Untitled Campaign',
+            ruleset: snapshot.dossier?.meta?.ruleset || 'pbta',
+            dossier: JSON.parse(JSON.stringify(snapshot.dossier)),
+            stagedCanonEntries: JSON.parse(JSON.stringify(snapshot.stagedCanonEntries || [])),
+            attachedSources: JSON.parse(JSON.stringify(snapshot.attachedSources || [])),
+            lastSyncedSnapshots: JSON.parse(JSON.stringify(snapshot.lastSyncedSnapshots || { framing: null, canon: null, adventure: null })),
+        };
+        this.lastFinalizedSnapshot = payload;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(LAST_FINALIZED_SNAPSHOT_KEY, JSON.stringify(payload));
+            }
+        } catch (err) {
+            console.warn('[MultiHog Companion] Could not persist last finalized snapshot:', err);
+        }
+        return payload;
+    }
+
+    /**
+     * Loads the most recently finalized Session Zero snapshot (from memory or localStorage).
+     * @returns {object|null}
+     */
+    loadLastFinalizedSnapshot() {
+        if (this.lastFinalizedSnapshot?.dossier) {
+            return this.lastFinalizedSnapshot;
+        }
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const raw = localStorage.getItem(LAST_FINALIZED_SNAPSHOT_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (parsed?.dossier && typeof parsed.dossier === 'object') {
+                    this.lastFinalizedSnapshot = parsed;
+                    return parsed;
+                }
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    /**
+     * Clears the stored last-finalized snapshot.
+     */
+    clearLastFinalizedSnapshot() {
+        this.lastFinalizedSnapshot = null;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem(LAST_FINALIZED_SNAPSHOT_KEY);
+            }
+        } catch (_) {}
     }
 }
 

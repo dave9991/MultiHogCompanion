@@ -750,13 +750,16 @@ export function renderBlueprintDeckDom({
     if (currentNavMode === 'living-world') {
         $('#mhc_save_draft_btn').hide();
         $('#mhc_reset_session_btn').hide();
+        $('#mhc_reopen_last_finalized_btn').hide();
         $('#mhc_launch_campaign_btn').hide();
+        $('#mhc_reopen_in_concierge_btn').show();
         $('#mhc_fork_campaign_btn').show();
         $('#mhc_sync_active_campaign_btn').show();
     } else {
         $('#mhc_save_draft_btn').show();
         $('#mhc_reset_session_btn').show();
         $('#mhc_launch_campaign_btn').show();
+        $('#mhc_reopen_in_concierge_btn').hide();
         $('#mhc_fork_campaign_btn').hide();
         $('#mhc_sync_active_campaign_btn').hide();
     }

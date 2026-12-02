@@ -67,6 +67,7 @@ import {
     snapshotAdventure,
     computeAdventureDiff,
     extractAgnosticAdventureBones,
+    readStagedCanonFromBook,
 } from './concierge-canon.js';
 import {
     buildConciergeSystemPrompt,
@@ -104,7 +105,7 @@ import {
     isDefaultUntitledCampaignTitle,
     escapeHtml,
 } from './concierge-parser.js';
-import { launchPbtaCampaign, syncPbtaCampaignUpdates, reconstituteDossierWithAi } from './concierge-runner.js';
+import { launchPbtaCampaign, syncPbtaCampaignUpdates, reconstituteDossierWithAi, resolveCanonicalCampaignPrefix } from './concierge-runner.js';
 import { runRulesetArchitect } from './concierge-ruleset-architect.js';
 import {
     getExistingAdventureNames,
@@ -676,8 +677,10 @@ function setConciergeBusyState(busy) {
         '.mhc-deck-move-party-btn',
         '.mhc-source-remove-btn',
         '#mhc_sync_active_campaign_btn',
+        '#mhc_reopen_in_concierge_btn',
         '#mhc_fork_campaign_btn',
         '#mhc_reset_session_btn',
+        '#mhc_reopen_last_finalized_btn',
         '#mhc_send_starter_msg_checkbox',
     ];
     for (const sel of lockSelectors) {
@@ -2824,8 +2827,25 @@ export async function switchToTrack(targetMode) {
         $('.mhc-mode-nav-btn').removeClass('active').css({ background: 'transparent', color: '#9ca3af' });
         $('.mhc-mode-nav-btn[data-nav-mode="living-world"]').addClass('active').css({ background: 'rgba(59, 130, 246, 0.35)', color: '#93c5fd' });
 
-        // Hydrate livingWorldTrack
-        const track = conciergeStore.hydrateLivingWorld(currentChatId, healAndNormalizeDossier(campaignDossier));
+        // Hydrate livingWorldTrack (including {prefix}_Canon from World Info when available)
+        let hydratedCanon = Array.isArray(campaignDossier.canonLorebookEntries) ? [...campaignDossier.canonLorebookEntries] : [];
+        if (!hydratedCanon.length) {
+            try {
+                const rpgSettings = ctx?.extensionSettings?.rpg_tracker || extension_settings?.rpg_tracker;
+                const prefix = resolveCanonicalCampaignPrefix(currentChatId, {
+                    adventureTitle: campaignDossier.meta?.title || '',
+                    rpgSettings,
+                });
+                if (prefix) {
+                    const wiCanon = await readStagedCanonFromBook(prefix);
+                    if (wiCanon.length > 0) hydratedCanon = wiCanon;
+                }
+            } catch (_) {}
+        }
+
+        const track = conciergeStore.hydrateLivingWorld(currentChatId, healAndNormalizeDossier(campaignDossier), {
+            stagedCanonEntries: hydratedCanon,
+        });
         loadedCampaignOriginChatId = track.chatId;
         loadedCampaignOriginTitle = track.campaignTitle;
         activeDossier = track.dossier;
@@ -2838,8 +2858,10 @@ export async function switchToTrack(targetMode) {
         $('#mhc_tab_progression_btn').show();
         $('#mhc_save_draft_btn').hide();
         $('#mhc_reset_session_btn').hide();
+        $('#mhc_reopen_last_finalized_btn').hide();
         $('#mhc_send_starter_msg_label').hide();
         $('#mhc_launch_campaign_btn').hide();
+        $('#mhc_reopen_in_concierge_btn').show();
         $('#mhc_fork_campaign_btn').show();
         $('#mhc_sync_active_campaign_btn').show();
 
@@ -2875,8 +2897,10 @@ export async function switchToTrack(targetMode) {
         $('#mhc_reset_session_btn').show();
         $('#mhc_send_starter_msg_label').show();
         $('#mhc_launch_campaign_btn').show();
+        $('#mhc_reopen_in_concierge_btn').hide();
         $('#mhc_fork_campaign_btn').hide();
         $('#mhc_sync_active_campaign_btn').hide();
+        updateReopenLastButtonVisibility();
 
         evaluateStepUnlocks();
         updateBlueprintDeck();
@@ -2884,6 +2908,119 @@ export async function switchToTrack(targetMode) {
         return true;
     }
     return false;
+}
+
+function updateReopenLastButtonVisibility() {
+    const btn = $('#mhc_reopen_last_finalized_btn');
+    if (currentNavMode === 'living-world') {
+        btn.hide();
+        return;
+    }
+    const snap = conciergeStore.loadLastFinalizedSnapshot();
+    if (snap?.dossier) {
+        btn.attr('title', `Reopen "${snap.title || 'Last Finalized Campaign'}" in the full 4-tab Concierge`).show();
+    } else {
+        btn.hide();
+    }
+}
+
+/**
+ * Rehydrates `{prefix}_Canon` entries from World Info for a given dossier + chatId if needed.
+ */
+async function resolveCanonForReopen(sourceDossier, chatId = '') {
+    if (Array.isArray(livingWorldTrack.stagedCanonEntries) && livingWorldTrack.stagedCanonEntries.length > 0) {
+        return [...livingWorldTrack.stagedCanonEntries];
+    }
+    const localCanon = getStagedCanonEntries();
+    if (localCanon.length > 0) return [...localCanon];
+
+    try {
+        const ctx = typeof SillyTavern !== 'undefined' ? SillyTavern.getContext() : null;
+        const rpgSettings = ctx?.extensionSettings?.rpg_tracker || extension_settings?.rpg_tracker;
+        const prefix = resolveCanonicalCampaignPrefix(chatId || loadedCampaignOriginChatId || '', {
+            adventureTitle: sourceDossier?.meta?.title || '',
+            rpgSettings,
+        });
+        if (prefix) {
+            return await readStagedCanonFromBook(prefix);
+        }
+    } catch (_) {}
+    return [];
+}
+
+/**
+ * Reopens the active Living World campaign back into the full 4-tab Session Zero Concierge,
+ * preserving its exact original title, confirmed ruleset, and Canon lorebook so the user can
+ * tweak any tab, import more lore, and re-finalize cleanly (wipe & restart or save as new version).
+ */
+export async function reopenActiveCampaignInConcierge() {
+    if (conciergeStore.hasSessionZeroProgress()) {
+        const title = sessionZeroTrack.dossier?.meta?.title || 'Untitled Session Zero';
+        const ok = await showConciergeConfirm({
+            icon: '↩️',
+            title: 'Overwrite Session Zero Draft?',
+            message: `An in-progress draft ("${title}") exists in Session Zero Concierge.\n\nReopening "${livingWorldTrack.campaignTitle || 'Active Campaign'}" will replace this draft. Continue?`,
+            confirmLabel: '↩️ Reopen & Replace',
+            confirmColor: '#d97706',
+        });
+        if (!ok) return false;
+    }
+
+    const sourceDossier = livingWorldTrack.dossier || activeDossier;
+    if (!sourceDossier || isDossierEmptyOrUntouched(sourceDossier)) {
+        toastr?.warning('No active campaign dossier available to reopen.', 'Reopen in Concierge');
+        return false;
+    }
+
+    const rehydratedCanon = await resolveCanonForReopen(sourceDossier, livingWorldTrack.chatId || loadedCampaignOriginChatId || '');
+    resetConciergeState({ showGreeting: false });
+    conciergeStore.reopenInSessionZero(sourceDossier, { stagedCanonEntries: rehydratedCanon });
+
+    await switchToTrack('new-adventure');
+    saveDraft();
+    toastr?.success(
+        `Reopened "${sourceDossier.meta?.title || 'Campaign'}" in full 4-tab Concierge!`,
+        'Reopened in Concierge',
+    );
+    return true;
+}
+
+/**
+ * Restores the most recently finalized Session Zero snapshot back into the 4-tab Concierge.
+ */
+export async function reopenLastFinalizedCampaign() {
+    const snap = conciergeStore.loadLastFinalizedSnapshot();
+    if (!snap?.dossier) {
+        toastr?.info('No recently finalized campaign snapshot found.', 'Reopen Last');
+        return false;
+    }
+
+    if (conciergeStore.hasSessionZeroProgress()) {
+        const title = sessionZeroTrack.dossier?.meta?.title || 'Untitled Session Zero';
+        const ok = await showConciergeConfirm({
+            icon: '↩️',
+            title: 'Replace Current Draft?',
+            message: `An in-progress draft ("${title}") exists in Session Zero Concierge.\n\nRestoring "${snap.title || 'Last Finalized Campaign'}" will replace this draft. Continue?`,
+            confirmLabel: '↩️ Restore Snapshot',
+            confirmColor: '#d97706',
+        });
+        if (!ok) return false;
+    }
+
+    resetConciergeState({ showGreeting: false });
+    conciergeStore.reopenInSessionZero(snap.dossier, {
+        stagedCanonEntries: snap.stagedCanonEntries || [],
+        attachedSources: snap.attachedSources || [],
+        lastSyncedSnapshots: snap.lastSyncedSnapshots || null,
+    });
+
+    await switchToTrack('new-adventure');
+    saveDraft();
+    toastr?.success(
+        `Restored "${snap.title || 'Campaign'}" into Session Zero Concierge!`,
+        'Snapshot Restored',
+    );
+    return true;
 }
 
 /**
@@ -2905,15 +3042,15 @@ export async function forkActiveCampaignToSessionZero() {
         if (!ok) return false;
     }
 
-    resetConciergeState({ showGreeting: false });
-
     const sourceDossier = livingWorldTrack.dossier || activeDossier;
     if (!sourceDossier || isDossierEmptyOrUntouched(sourceDossier)) {
         toastr?.warning('No active campaign dossier available to fork.', 'Fork Campaign');
         return false;
     }
 
-    conciergeStore.forkToSessionZero(sourceDossier);
+    const rehydratedCanon = await resolveCanonForReopen(sourceDossier, livingWorldTrack.chatId || loadedCampaignOriginChatId || '');
+    resetConciergeState({ showGreeting: false });
+    conciergeStore.forkToSessionZero(sourceDossier, { stagedCanonEntries: rehydratedCanon });
 
     await switchToTrack('new-adventure');
     toastr?.success('Campaign cloned into Session Zero Concierge!', 'Forked as New Campaign');
@@ -3758,6 +3895,18 @@ export function bindModalEvents() {
         }
     });
 
+    // Reopen in Concierge (keeps original title & rehydrates Canon)
+    $('#mhc_reopen_in_concierge_btn').on('click', async () => {
+        if (isGenerating) return;
+        await reopenActiveCampaignInConcierge();
+    });
+
+    // Reopen Last Finalized Snapshot
+    $('#mhc_reopen_last_finalized_btn').on('click', async () => {
+        if (isGenerating) return;
+        await reopenLastFinalizedCampaign();
+    });
+
     // Fork as New Campaign (clones Living World into Session Zero Sandbox)
     $('#mhc_fork_campaign_btn').on('click', async () => {
         if (isGenerating) return;
@@ -3832,7 +3981,14 @@ export function bindModalEvents() {
         try {
             const res = await launchPbtaCampaign(activeDossier, progressCb, { wipeOldTitle, sendStarterMessage });
             if (res.success) {
+                conciergeStore.saveLastFinalizedSnapshot({
+                    dossier: activeDossier,
+                    stagedCanonEntries: getStagedCanonEntries(),
+                    attachedSources,
+                    lastSyncedSnapshots,
+                });
                 resetConciergeState({ showGreeting: true });
+                updateReopenLastButtonVisibility();
                 $('#mhc_concierge_modal').fadeOut(250);
                 const launchToast = sendStarterMessage
                     ? `${launchedRulesetLabel} Campaign ready! The game is now beginning.`
@@ -4073,6 +4229,7 @@ export async function openConciergeModal({ ruleset = null, genreKey = null, navM
     }
 
     updateBlueprintDeck();
+    updateReopenLastButtonVisibility();
     renderDebugInspectorView();
     const activeTab = $('#mhc_concierge_modal .mhc-dossier-tabs .mhc-tab-btn.active').attr('data-tab') || 'cards';
     setConciergeTab(activeTab);

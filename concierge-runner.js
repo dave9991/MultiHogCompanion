@@ -1577,6 +1577,7 @@ export async function syncPbtaCampaignUpdates(rawDossier, onProgress = () => {},
         const sectionNames = await loadMainNpcSectionNames();
         try {
             await injectDossierEntitiesIntoCampaignLorebooks(chatId, dossier, sectionNames, syncCampaignPrefix);
+            await injectCanonBook(chatId, syncCampaignPrefix);
         } catch (loreErr) {
             console.warn('[PbtA Concierge] Lorebook sync warning:', loreErr);
         }

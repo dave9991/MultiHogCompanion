@@ -1404,6 +1404,79 @@ export async function writeStagedCanon(prefix, deps = {}) {
     return { bookName, written, skipped };
 }
 
+/**
+ * Reconstructs staged Canon entries from a `{prefix}_Canon` World Info book payload
+ * (the exact inverse of `writeStagedCanon()`).
+ *
+ * @param {object|null} bookData
+ * @returns {Array<object>}
+ */
+export function parseCanonBookToStagedEntries(bookData) {
+    const rawEntries = bookData?.entries;
+    if (!rawEntries || typeof rawEntries !== 'object') return [];
+    const list = Array.isArray(rawEntries) ? rawEntries : Object.values(rawEntries);
+    const out = [];
+
+    for (let idx = 0; idx < list.length; idx++) {
+        const be = list[idx];
+        if (!be || typeof be !== 'object') continue;
+        const comment = String(be.comment || '').trim();
+        const rawContent = String(be.content || '').trim();
+        if (!comment && !rawContent) continue;
+
+        const coreMatch = rawContent.match(/\[CORE\]([\s\S]*?)\[\/CORE\]/i);
+        const unwrappedContent = (coreMatch ? coreMatch[1] : rawContent).trim();
+
+        const rawKeys = Array.isArray(be.extensions?.canonKeys) && be.extensions.canonKeys.length
+            ? be.extensions.canonKeys
+            : (Array.isArray(be.key) ? be.key : []);
+        const keys = [...new Set(rawKeys.map(k => String(k || '').trim()).filter(Boolean))];
+
+        out.push({
+            id: `canon_wi_${be.uid ?? idx}`,
+            comment: comment || `Canon Entry ${idx + 1}`,
+            content: unwrappedContent,
+            keys,
+            kind: String(be.extensions?.canonKind || 'LORE').trim().toUpperCase(),
+            importance: String(be.extensions?.canonImportance || 'normal').trim().toLowerCase(),
+            disabled: Boolean(be.disable),
+            source: 'world_info_canon',
+        });
+    }
+
+    return out;
+}
+
+/**
+ * Fetches `{prefix}_Canon` from SillyTavern World Info and rehydrates it into
+ * Concierge `stagedCanonEntries` format. Returns `[]` if missing or unreachable.
+ *
+ * @param {string} prefix
+ * @param {object} [deps={}]
+ * @returns {Promise<Array<object>>}
+ */
+export async function readStagedCanonFromBook(prefix, deps = {}) {
+    const bookName = prefix ? `${prefix}_Canon` : 'Canon';
+    const ctx = typeof SillyTavern !== 'undefined' ? SillyTavern.getContext() : null;
+    const getHeaders = deps.getHeaders || ctx?.getRequestHeaders || (() => ({ 'Content-Type': 'application/json' }));
+    const doFetch = deps.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!doFetch) return [];
+
+    try {
+        const res = await doFetch('/api/worldinfo/get', {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ name: bookName }),
+        });
+        if (!res || !res.ok) return [];
+        const bookData = await res.json();
+        return parseCanonBookToStagedEntries(bookData);
+    } catch (err) {
+        console.warn(`[PbtA Concierge] Could not read "${bookName}" from World Info:`, err);
+        return [];
+    }
+}
+
 // ── Stage 2: briefing ────────────────────────────────────────────────────────
 
 /** True when Archivist mode has staged Canon and the user hasn't been briefed yet. */

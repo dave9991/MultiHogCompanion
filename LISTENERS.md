@@ -185,6 +185,7 @@ T+600ms:  [index.js] runSettingsUpdatedCoordinator() executes under _isSettingsS
   1. Awaits 500ms so upstream MultiHog's debounced partition loading settles.
   2. Isolates image generation: resets pending location rerolls and drops stale queued background `/imagine` requests from the previous chat.
   3. Verifies projection integrity via `checkTrackerProjectionIntegrity` (quarantines damaged partitions if foreign state leaks).
+  3b. Isolates router keys and per-chat `pinnedRouterKeys` via `reconcileRouterKeyIsolation` ([`WRK-11`](./WORKAROUNDS.md#wrk-11-cross-adventure-router-key-leak--global-pinnedrouterkeys-bleed)).
   4. Enforces ruleset consistency via `ensureActiveChatRulesetConsistency` (cleanses D&D 5e prompts if stock chat, or hydrates PbtA cartridge if PbtA campaign).
   5. Synchronizes live persona and portrait to current chat via `runSync('CHAT_CHANGED')`.
   6. Updates UI badges, Lorebook Sync UI, normalizes CYOA footers (`repairMixedFooterAndChoicesInChat`), NameRAG adhoc prompt, and relationship sync.
@@ -237,11 +238,12 @@ T+600ms:  [index.js] runSettingsUpdatedCoordinator() executes under _isSettingsS
   1. **Shield 1 (Self-Inflicted Write Consumption):** `if (isPersistingPbtaChatState()) { clearPersistingPbtaChatState(); scheduleSync('SETTINGS_UPDATED', 600); return; }`. Consumes self-triggered ruleset persistence writes while preserving trailing Persona/Portrait sync checks.
   2. **Shield 2 (Re-Entrancy Mutex Gate):** `if (_isSettingsSyncActive) { _pendingSettingsUpdatedSync = true; return; }`. Ensures all settings reactions run inside an active lock (`_isSettingsSyncActive = true`), dropping re-entrant ruleset cascades while queueing a trailing `scheduleSync` if external settings updates (such as portrait saves) arrive mid-execution.
 * **Execution Flow (Settlement Window T+600ms):**
-  1. `ensureActiveChatRulesetConsistency()`
-  2. `updateRulesetBadge()`
-  3. `updateLorebookSyncUI()`
-  4. `updateRelationshipSyncUI()`
-  5. `runSync('SETTINGS_UPDATED')`
+  1. `syncPinnedRouterKeysForActiveChat()` ([`WRK-11`](./WORKAROUNDS.md#wrk-11-cross-adventure-router-key-leak--global-pinnedrouterkeys-bleed))
+  2. `ensureActiveChatRulesetConsistency()`
+  3. `updateRulesetBadge()`
+  4. `updateLorebookSyncUI()`
+  5. `updateRelationshipSyncUI()`
+  6. `runSync('SETTINGS_UPDATED')`
 * **Blast Radius:** If the mutex is missing, settings updates trigger infinite recursion loops freezing the UI; if removed, settings changes will not update badges or sync states.
 * **Optimization Status:** **OPTIMIZED (Phase 2)**. Four nested timeouts collapsed into single mutex-shielded pass.
 

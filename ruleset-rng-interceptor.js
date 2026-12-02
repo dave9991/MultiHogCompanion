@@ -28,6 +28,7 @@ import {
     getPartitionDossier,
 } from './pbta-ruleset-persistence.js';
 import { resolveAuthoritativeChatId } from './history-integrity-guard.js';
+import { pruneForeignRouterKeys } from './router-key-isolation.js';
 
 let _stSaveSettingsDebounced = null;
 try {
@@ -400,6 +401,9 @@ export function mhcGenerationInterceptor(chat, _contextSize, _abort, _type) {
     }
 
     const rpgSettings = getLocalRpgSettings();
+    if (rpgSettings && activeChatId) {
+        pruneForeignRouterKeys(rpgSettings, activeChatId);
+    }
     syncActiveRulesetRngMode(rpgSettings);
 
     const faeActive = isFaeActive(activeChatId);

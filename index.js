@@ -185,6 +185,10 @@ import {
     isAdventureActive,
 } from './adventure-chat.js';
 import {
+    reconcileRouterKeyIsolation,
+    syncPinnedRouterKeysForActiveChat,
+} from './router-key-isolation.js';
+import {
     resolveAuthoritativeChatId,
     isSameChatId,
     checkHistoryPersistenceBlocked,
@@ -2311,6 +2315,19 @@ let _activeChatChangedToken = 0;
 let _isSettingsSyncActive = false;
 let _pendingSettingsUpdatedSync = false;
 let _settingsUpdatedTimer = null;
+let _lastIsolatedChatId = null;
+
+async function getUpstreamSaveSettings() {
+    try {
+        const bridge = await import('../SillyTavern-MultihogDnDFramework/src/app/runtime-bridge.js');
+        if (typeof bridge?.saveSettings === 'function') return bridge.saveSettings;
+    } catch (_) {}
+    try {
+        const stateMgr = await import('../SillyTavern-MultihogDnDFramework/state-manager.js');
+        if (typeof stateMgr?.saveSettings === 'function') return stateMgr.saveSettings;
+    } catch (_) {}
+    return null;
+}
 
 /**
  * Sequential coordinator for CHAT_CHANGED.
@@ -2330,6 +2347,16 @@ async function runChatChangedCoordinator(targetChatId, token) {
             updateRulesetBadge();
             return;
         }
+
+        // 1b. Isolate router keys & per-chat pinnedRouterKeys (WRK-11)
+        const saveSettings = await getUpstreamSaveSettings();
+        if (token !== _activeChatChangedToken) return;
+        await reconcileRouterKeyIsolation(getRpgSettings(), targetChatId, {
+            previousChatId: _lastIsolatedChatId,
+            saveSettings,
+        });
+        _lastIsolatedChatId = targetChatId;
+        if (token !== _activeChatChangedToken) return;
 
         // 2. Ensure ruleset consistency (cleansing D&D stockPrompts vs hydrating PbtA)
         await ensureActiveChatRulesetConsistency();
@@ -2388,6 +2415,7 @@ async function runSettingsUpdatedCoordinator() {
     }
     _isSettingsSyncActive = true;
     try {
+        syncPinnedRouterKeysForActiveChat(getRpgSettings(), getActiveChatId());
         await ensureActiveChatRulesetConsistency();
         syncActiveRulesetRngMode();
         updateRulesetBadge();
@@ -2417,6 +2445,9 @@ async function runInitialLoadCoordinator() {
     });
 
     try {
+        const saveSettings = await getUpstreamSaveSettings();
+        await reconcileRouterKeyIsolation(getRpgSettings(), activeChatId, { saveSettings });
+        _lastIsolatedChatId = activeChatId;
         const s = getSettings();
         const adhocActive = s.enableNameRag !== false && s.nameRagAdhocSysprompt !== false;
         await syncNameRagAdhocSysprompt(adhocActive);

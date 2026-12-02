@@ -493,8 +493,10 @@ export async function ensureCleanAdventureChat({ adventureTitle = '', fallbackLa
                     s.activeRouterKeys = [];
                     s.activeWorldKeys = [];
                     s.keywordActivatedKeys = [];
+                    s.pinnedRouterKeys = [];
                     s.routerLog = [];
                     s.npcRelationshipValues = {};
+                    s.npcRelationshipLog = {};
                 }
 
                 if (typeof saveSettings === 'function') {

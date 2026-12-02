@@ -43,6 +43,7 @@
 | **WRK-08** | **Level-Up, Permadeath & Paragraph Fusion Footer Shield** | 🟡 **MODERATE**: Protocol pause collision & 0px footer crushing on single newline. | [`FEAT-03 (CYOA On-Demand Engine)`](./FEATURES.md#feat-03-cyoa-on-demand-choice-engine--instant-auto-repair) | [`style.css`](./style.css)<br>[`cyoa-safety-net.js`](./cyoa-safety-net.js) | Medium (Upstream scopes button CSS rules). |
 | **WRK-09** | **FAE State Tracker Party Block Stripping** | 🟡 **MODERATE**: Upstream mergeMemo appends [PARTY] even when modules.party is disabled. | [`FEAT-01 (PbtA Cartridge)`](./FEATURES.md#feat-01-pbta-ruleset-cartridge-engine) | [`fae-state-sync.js`](./fae-state-sync.js) (`reconcileFaeMemoAfterTurn`)<br>[`EVT-08`](./LISTENERS.md#evt-08-settings_updated-ruleset--state-sync-coordinator) | High (Upstream guards `mergeMemo` by `settings.modules`). |
 | **WRK-10** | **Empty Character Directory Chat Listing Exception** | 🔴 **CRITICAL**: Upstream `listExistingSillyTavernChatIds` aborts orphaned lorebook cleanup on `{ error: true }`. | Upstream Chat Deletion & Cleanup | [`ADR-MP-01 (window.fetch)`](./MONKEYPATCHES.md#adr-mp-01-synthetic-pbta-ruleset-injection-via-windowfetch)<br>[`history-integrity-guard.js`](./history-integrity-guard.js) (`scrubDuplicateChatStateKeys`) | High (Upstream handles non-array responses gracefully). |
+| **WRK-11** | **Cross-Adventure Router Key Leak & Global `pinnedRouterKeys` Bleed** | 🔴 **HIGH**: Upstream injects `activeRouterKeys` without campaign scoping and omits `pinnedRouterKeys` from per-chat persistence. | [`FEAT-05 (Lorebook Sync)`](./FEATURES.md#feat-05-dynamic-campaign-lorebook-sync)<br>[`FEAT-02 (Concierge)`](./FEATURES.md#feat-02-concierge-session-zero--living-world-dossier) | [`router-key-isolation.js`](./router-key-isolation.js)<br>[`EVT-04`](./LISTENERS.md#evt-04-chat_changed-coordinator--phase-2-reconciled)<br>[`EVT-08`](./LISTENERS.md#evt-08-settings_updated-ruleset--state-sync-coordinator) | High (Upstream scopes `activeRouterKeys` and partitions `pinnedRouterKeys`). |
 
 ---
 
@@ -303,5 +304,31 @@ Furthermore, if companion dossier persistence previously keyed partitions with `
 
 #### Retirement Criteria
 Upstream MultiHog handles non-array responses gracefully (e.g. `if (!Array.isArray(chats)) continue;`).
+
+---
+
+### WRK-11: Cross-Adventure Router Key Leak & Global `pinnedRouterKeys` Bleed
+
+* **Target Surface:** Upstream `narrative-hooks.js` (`rpgTrackerInterceptor`), `router.js` (`scanAssistantOutputForKeywords`), `src/state/chat-persistence.js`, and `src/features/chat/chat-state-loader.js`
+* **Associated Feature:** [`FEAT-05 (Dynamic Campaign Lorebook Sync)`](./FEATURES.md#feat-05-dynamic-campaign-lorebook-sync), [`FEAT-02 (Concierge Session Zero)`](./FEATURES.md#feat-02-concierge-session-zero--living-world-dossier)
+* **Associated Mechanisms:** [`router-key-isolation.js`](./router-key-isolation.js), [`EVT-04`](./LISTENERS.md#evt-04-chat_changed-coordinator--phase-2-reconciled), [`EVT-08`](./LISTENERS.md#evt-08-settings_updated-ruleset--state-sync-coordinator), [`ADR-MP-03`](./MONKEYPATCHES.md#adr-mp-03-sillytavern-pipeline-generation-interceptor-generate_interceptor--pbta-2d6-rng-injection)
+
+#### The Upstream Defect
+1. **Unscoped `activeRouterKeys` injection:** In `narrative-hooks.js`, `rpgTrackerInterceptor` injects every `BookName::uid` entry in `settings.activeRouterKeys` (excluding `_world` books) under `## ACTIVE LORE (AGENT)` without verifying that `BookName` belongs to the active adventure's `campaignBooks` or campaign prefix.
+2. **Unpartitioned `pinnedRouterKeys`:** Upstream omits `pinnedRouterKeys` from `chat-persistence.js` save snapshots, `chat-state-loader.js` restores, and `resetChatState`. Meanwhile, `router.js` copies every entry in `settings.pinnedRouterKeys` into `settings.activeRouterKeys` on whichever chat is currently active. Any rule or lorebook entry pinned in one adventure leaks into every other adventure opened afterwards.
+
+#### Companion Mitigation
+1. **Per-Chat `pinnedRouterKeys` & Foreign-Key Pruning (`router-key-isolation.js`):**
+   - On `CHAT_CHANGED` (`EVT-04`) and initial load, `reconcileRouterKeyIsolation` saves the departing chat's `pinnedRouterKeys` into `chatStates[previousChatId].pinnedRouterKeys`, restores the arriving chat's `pinnedRouterKeys`, and prunes any foreign campaign keys from `activeRouterKeys`, `activeWorldKeys`, `keywordActivatedKeys`, and `pinnedRouterKeys`.
+   - Standalone/shared user lorebooks (books not owned by another chat and without a MultiHog campaign suffix) are preserved untouched.
+2. **Pin/Unpin Sync (`EVT-08`) & Pre-Gen Guard (`ADR-MP-03`):** `runSettingsUpdatedCoordinator` mirrors pin changes to `chatStates[activeChatId].pinnedRouterKeys`, and `mhcGenerationInterceptor` runs `pruneForeignRouterKeys` before generation.
+3. **Clean Concierge Launch (`adventure-chat.js`, `concierge-runner.js`):** Clears `pinnedRouterKeys` / `npcRelationshipLog` on fresh launch and prunes stale foreign keys before seeding Turn-1 relationships and `activeRouterKeys`.
+
+#### Blast Radius If Removed
+* Rules (`{OtherAdventure}_Rules`), locations, and NPC entries from previous or deleted adventures leak into `## ACTIVE LORE (AGENT)` in the LLM prompt, causing contradictory world laws or mechanics across campaigns.
+
+#### Retirement Criteria
+Upstream MultiHog partitions `pinnedRouterKeys` per chat in `chat-persistence.js` / `chat-state-loader.js` / `resetChatState` and scopes `rpgTrackerInterceptor` injections to the active chat's campaign books.
+
 
 

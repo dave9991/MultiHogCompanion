@@ -45,6 +45,7 @@ import {
     resolveDossierNamePlaceholders,
     sanitizeDossierResolvedNameTokens,
 } from './namerag-hooks.js';
+import { pruneForeignRouterKeys } from './router-key-isolation.js';
 
 export const STANDARD_CAMPAIGN_BOOK_SUFFIXES = Object.freeze([
     'NPCs', 'Bestiary', 'Locations', 'Quests', 'Factions', 'Rules', 'Skeleton', 'Canon', 'World',
@@ -1279,6 +1280,10 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
             if (rpgSettings) {
                 rpgSettings.currentMemo = initialMemo;
                 rpgSettings.chatStates = rpgSettings.chatStates || {};
+                pruneForeignRouterKeys(rpgSettings, chatId, {
+                    campaignPrefix,
+                    includeRelationships: true,
+                });
 
                 // ── 5b. Synchronize Relationships & Turn 1 Context ─────────────────
                 const relsEnabled = dossier.config?.relationships !== false;
@@ -1370,6 +1375,7 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
                     if (rpgSettings.activeRouterKeys) {
                         rpgSettings.chatStates[chatId].activeRouterKeys = [...rpgSettings.activeRouterKeys];
                     }
+                    rpgSettings.chatStates[chatId].pinnedRouterKeys = [...(rpgSettings.pinnedRouterKeys || [])];
                     if (dossier.config?.artStyle) {
                         rpgSettings.chatStates[chatId].campaignArtStyle = dossier.config.artStyle;
                     }

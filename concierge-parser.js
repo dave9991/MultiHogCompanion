@@ -446,7 +446,10 @@ export function sanitizeConditionsList(rawConds) {
 export function sanitizeHeroicDomain(domain) {
     if (!domain || typeof domain !== 'string') return '';
     let s = domain.trim();
-    if (!s || /^(?:none|n\/a|null|false|off)$/i.test(s)) return '';
+    const unwrapped = s.replace(/^\(([\s\S]*)\)$/, '$1').trim();
+    if (!unwrapped || /^(?:none|n\/a|null|false|off|disabled|not\s+applicable|omit(?:ted)?)(?:$|\s*[-—–:,;(])/i.test(unwrapped)) {
+        return '';
+    }
 
     const bracketMatch = s.match(/^([^\[\]]+)\[([\s\S]*?)\]$/);
     if (!bracketMatch) {

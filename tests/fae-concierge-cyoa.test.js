@@ -1177,8 +1177,11 @@ name: [[NAME:protagonist]]
         const pure = 'Spellblade [short-range blink and arcane ward-breaking]';
         assert.equal(sanitizeHeroicDomain(pure), pure);
 
-        // Blank/none cases
+        // Blank/none/parenthetical LLM sentinel cases
         assert.equal(sanitizeHeroicDomain('none'), '');
+        assert.equal(sanitizeHeroicDomain('(none — heroic_tier is false)'), '');
+        assert.equal(sanitizeHeroicDomain('none (heroic_tier is false)'), '');
+        assert.equal(sanitizeHeroicDomain('(N/A)'), '');
         assert.equal(sanitizeHeroicDomain(''), '');
         assert.equal(sanitizeHeroicDomain(null), '');
     });

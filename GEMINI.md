@@ -53,3 +53,10 @@ MultiHog Companion maintains a 4-quadrant catalog separating Intent from Mechani
 * Always run `npm test` before concluding your turn.
 * `tests/catalog-integrity.test.js` programmatically enforces that every registered event, DOM delegation, and ADR in the codebase matches `LISTENERS.md` and `MONKEYPATCHES.md`.
 * `tests/upstream-integrity.test.js` guarantees that `extensions/SillyTavern-MultihogDnDFramework/` remains 100% clean and untouched.
+
+---
+
+## 5. No Ad-Hoc Repair Shims (Root-Cause Only)
+* Fix bugs at the root cause (prompt, parser, serializer, or state transition). Do **not** add runtime scrubbers, fallback aliases, or one-off migration shims solely to repair already-corrupted dev/test chats unless the user explicitly requests backward compatibility for existing campaigns.
+* When an active test chat is already corrupted, tell the user the exact manual edit or reset step instead of writing cleanup code.
+* **Boy Scout Flagging:** When editing a file, if you encounter an obsolete self-inflicted repair shim (not a documented upstream `WRK-*` workaround or an active LLM output sanitizer), do not silently delete it mid-task; flag it in a 1-line note at the end of your reply so the user can decide whether to remove it.

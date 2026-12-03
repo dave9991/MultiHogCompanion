@@ -2346,6 +2346,8 @@ abilities:
 [/PROTAGONIST]
 \`\`\``;
     } else if (effectiveRuleset === 'fae') {
+        const isFaeHeroic = Boolean(dossier?.config?.heroicTier ?? dossier?.config?.heroic_tier ?? dossier?.config?.knobs?.heroic_tier);
+        const heroicDomainSchemaLine = isFaeHeroic ? '\nheroic_domain: Vault Delver [relics & ancient seals]' : '';
         protagonistSchema = `### 🎲 FAE Protagonist Directives:
 \`\`\`text
 [PROTAGONIST]
@@ -2363,8 +2365,7 @@ positive_tags:
 - Iron Nerves [when under sudden ambush]
 - Nimble Climber [when traversing rubble or rigging]
 negative_tags:
-- Hairline Fracture [from a past collapse]
-heroic_domain: (Only set if heroic_tier is true, e.g. Vault Delver [relics & ancient seals])
+- Hairline Fracture [from a past collapse]${heroicDomainSchemaLine}
 pools:
 - Health: 3/3
 - Sanity: 3/3

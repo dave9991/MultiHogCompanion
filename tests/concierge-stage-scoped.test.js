@@ -934,4 +934,26 @@ assert.ok(charBrief.includes('* Personality: Methodical and dry-witted'), 'CONC-
 assert.ok(charBrief.includes('* Background: Former cistern mapper'), 'CONC-035: Continuity brief must serialize protagonist background');
 assert.ok(charBrief.includes('* Habits: Taps stone thresholds with a copper coin'), 'CONC-035: Continuity brief must serialize protagonist habits');
 
+// ── 15. FAE heroic_domain Prompt Gating & Sentinel Hygiene ────────────────────
+console.log('15. Testing FAE heroic_domain prompt gating and sentinel hygiene...');
+const nonHeroicFae = createEmptyDossier('fae', 'cosmic_horror');
+nonHeroicFae.config.heroicTier = false;
+const nonHeroicPrompt = buildStage4CharacterBuilderPrompt(nonHeroicFae, []);
+assert.ok(!nonHeroicPrompt.includes('heroic_domain:'), 'Stage 4 FAE prompt must omit heroic_domain when heroicTier is false');
+
+const heroicFae = createEmptyDossier('fae', 'osr_dungeon');
+heroicFae.config.heroicTier = true;
+const heroicPrompt = buildStage4CharacterBuilderPrompt(heroicFae, []);
+assert.ok(heroicPrompt.includes('heroic_domain:'), 'Stage 4 FAE prompt must include heroic_domain when heroicTier is true');
+
+const sentinelUpdate = applyDossierUpdates(`[UPDATE_DOSSIER]
+summary: Set protagonist details
+[PROTAGONIST]
+name: Kael
+heroic_domain: (none — heroic_tier is false)
+[/PROTAGONIST]
+[/UPDATE_DOSSIER]`, nonHeroicFae, { stageScope: 'character' });
+assert.strictEqual(sentinelUpdate.updatedDossier.protagonist.heroicDomain, '', 'Parenthetical none heroic_domain must sanitize to empty string');
+assert.strictEqual(sentinelUpdate.updatedDossier.config.heroicTier, false, 'Parenthetical none heroic_domain must NOT flip heroicTier to true');
+
 console.log('--- ALL CONCIERGE STAGE-SCOPED PROMPT & DIRECTIVE TESTS PASSED! ---');

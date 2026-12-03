@@ -21,7 +21,7 @@ import {
     stripConciergeStateBlocks,
 } from '../concierge-parser.js';
 import { buildPbtACartridge, formatInitialPbtaMemo, PBTA_GENRES } from '../pbta-ruleset.js';
-import { buildConciergeSystemPrompt } from '../concierge-prompt.js';
+import { buildConciergeBuilderPrompt, buildConciergeTalkerPrompt } from '../concierge-prompt.js';
 
 console.log('--- Running Concierge Factions, Tone & Systems Test Suite ---');
 
@@ -153,14 +153,15 @@ console.log('✓ formatInitialPbtaMemo successfully renders ((PILLS)) [FACTIONS]
 
 // ── Test 7: Prompt Hygiene & Directives ─────────────────────────────────────
 console.log('Testing Prompt Hygiene & Directives...');
-const prompt = buildConciergeSystemPrompt();
-assert.strictEqual(prompt.includes('{{user}}'), false, 'Concierge prompt has 0 instances of {{user}}');
-assert.ok(prompt.includes('cosmic_horror'), 'Concierge prompt includes valid PBTA system keys');
-assert.ok(prompt.includes('survival_horror'), 'Concierge prompt includes survival_horror');
-assert.ok(prompt.includes('[FACTION]'), 'Concierge prompt documents [FACTION] directive');
-assert.ok(prompt.includes('[ATTACHED_DOCUMENT]'), 'Concierge prompt documents [ATTACHED_DOCUMENT]');
-assert.ok(prompt.includes('pacing_xp: 3 | 5'), 'Concierge prompt documents pacing_xp dial');
-assert.ok(prompt.includes('/imagine'), 'Concierge prompt connects art_style to /imagine');
+const builderPrompt = buildConciergeBuilderPrompt();
+const talkerPrompt = buildConciergeTalkerPrompt();
+assert.strictEqual(builderPrompt.includes('{{user}}'), false, 'Builder prompt has 0 instances of {{user}}');
+assert.strictEqual(talkerPrompt.includes('{{user}}'), false, 'Talker prompt has 0 instances of {{user}}');
+assert.ok(builderPrompt.includes('cosmic_horror'), 'Builder prompt includes valid PBTA system keys');
+assert.ok(builderPrompt.includes('survival_horror'), 'Builder prompt includes survival_horror');
+assert.ok(builderPrompt.includes('[FACTION]'), 'Builder prompt documents [FACTION] directive');
+assert.ok(builderPrompt.includes('pacing_xp:'), 'Builder prompt documents pacing_xp dial');
+assert.ok(builderPrompt.includes('art_style:'), 'Builder prompt documents art_style for image generation');
 console.log('✓ Prompt hygiene, system keys, and feature documentation verified');
 
 console.log('--- ALL FACTIONS, TONE & SYSTEMS TESTS PASSED CLEANLY! ---');

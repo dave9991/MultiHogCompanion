@@ -6,7 +6,6 @@
 
 import assert from 'assert';
 import {
-    buildConciergeSystemPrompt,
     buildConciergeBuilderPrompt,
     buildConciergeTalkerPrompt,
     buildConciergeBuilderContext,
@@ -18,20 +17,6 @@ import {
 } from '../concierge-parser.js';
 
 console.log('--- Running Concierge World Rules Prompts Test Suite ---');
-
-// 1. Contract verification for buildConciergeSystemPrompt
-console.log('Testing buildConciergeSystemPrompt contract...');
-{
-    const prompt = buildConciergeSystemPrompt();
-    assert.ok(prompt.includes('[WORLD_RULES]'), 'System prompt should include [WORLD_RULES] directive');
-    assert.ok(prompt.includes('[CUSTOM_MODULE]'), 'System prompt should include [CUSTOM_MODULE] directive');
-    assert.ok(prompt.includes('title: Biomechanical Substitution'), 'System prompt should include sample title');
-    assert.ok(prompt.includes('substitutions:'), 'System prompt should include substitutions header');
-    assert.ok(prompt.includes('negative_constraints:'), 'System prompt should include negative constraints header');
-    assert.ok(prompt.includes('tag: SYMBIOTES'), 'System prompt should include sample module tag');
-    assert.ok(prompt.includes('World Rules & Custom Trackers'), 'System prompt should include World Rules flow guideline');
-    console.log('✓ buildConciergeSystemPrompt contract verified');
-}
 
 // 2. Contract verification for buildConciergeBuilderPrompt
 console.log('Testing buildConciergeBuilderPrompt contract...');

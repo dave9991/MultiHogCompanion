@@ -160,15 +160,6 @@ export class ConciergeSystemAdapter {
     }
 
     /**
-     * Builds the interactive facilitator / talker system prompt.
-     * @param {object} options
-     * @returns {string}
-     */
-    getSystemPrompt(options = {}) {
-        return '';
-    }
-
-    /**
      * Builds the state machine / blueprint builder prompt.
      * @param {object} options
      * @returns {string}

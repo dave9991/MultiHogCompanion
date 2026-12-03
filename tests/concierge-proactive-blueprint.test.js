@@ -1,28 +1,29 @@
 import assert from 'node:assert';
 import { createEmptyDossier, applyDossierUpdates, stripConciergeStateBlocks } from '../concierge-parser.js';
-import { buildConciergeSystemPrompt } from '../concierge-prompt.js';
+import { buildConciergeBuilderPrompt, buildConciergeTalkerPrompt } from '../concierge-prompt.js';
 
 console.log('--- Running Concierge Proactive Blueprint & Context Hygiene Test Suite ---');
 
 // 1. Verify system prompt instructions for proactive scaffolding and concise chat prose
 console.log('Testing System Prompt Proactive Directives...');
-const prompt = buildConciergeSystemPrompt();
+const builderPrompt = buildConciergeBuilderPrompt();
+const talkerPrompt = buildConciergeTalkerPrompt();
 
 assert.ok(
-    prompt.includes('Session Zero Flow (Proactive Blueprint Scaffolding)'),
-    'Prompt missing proactive blueprint scaffolding header',
+    builderPrompt.includes('Proactive Scaffolding & Delta Rules'),
+    'Builder prompt missing proactive blueprint scaffolding header',
 );
 assert.ok(
-    prompt.includes('Scaffold First, Refine Fast'),
-    'Prompt missing "Scaffold First, Refine Fast" instruction',
+    builderPrompt.includes('proactively scaffold a complete, coherent starting draft'),
+    'Builder prompt missing proactive starting draft instruction',
 );
 assert.ok(
-    prompt.includes('Do NOT regurgitate full stat sheets, moves, harm numbers, or card lists into chat prose'),
-    'Prompt missing instruction prohibiting card recitation in chat',
+    talkerPrompt.includes('Do NOT recite full stat sheets, moves, harm tracks, or card lists into chat prose'),
+    'Talker prompt missing instruction prohibiting card recitation in chat',
 );
 assert.ok(
-    prompt.includes('The player already sees the Live Blueprint Deck visually on their screen'),
-    'Prompt missing instruction reminding model of live visual deck',
+    talkerPrompt.includes('The player sees their interactive Blueprint Deck right beside this chat'),
+    'Talker prompt missing instruction reminding model of live visual deck',
 );
 console.log('✓ System prompt proactive scaffolding and concise chat directives verified');
 

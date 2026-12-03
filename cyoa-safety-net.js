@@ -734,25 +734,19 @@ export async function regenerateCyoaChoicesForMessage(optsOrMessageId = {}, mayb
  * Repairs existing plain-text markdown choices into buttons, or generates
  * fresh choices if no choices exist at all.
  *
- * @param {object|number} [optsOrMessageId={}]
- * @param {boolean|Function} [maybeIsPbta]
- * @param {Function} [maybeShowToast]
+ * @param {object} [options={}]
+ * @param {number} [options.messageId=-1]
+ * @param {boolean|Function} [options.isPbtaActive]
+ * @param {Function} [options.showToast]
+ * @param {Function|null} [options.getSettings=null]
  * @returns {Promise<boolean>}
  */
-export async function repairOrGenerateChoicesForMessage(optsOrMessageId = {}, maybeIsPbta, maybeShowToast) {
-    let messageId = -1;
-    let isPbtaActive = maybeIsPbta;
-    let showToast = maybeShowToast;
-    let customGetSettings = null;
-
-    if (typeof optsOrMessageId === 'number') {
-        messageId = optsOrMessageId;
-    } else if (optsOrMessageId && typeof optsOrMessageId === 'object') {
-        messageId = optsOrMessageId.messageId ?? -1;
-        if (optsOrMessageId.isPbtaActive !== undefined) isPbtaActive = optsOrMessageId.isPbtaActive;
-        if (optsOrMessageId.showToast !== undefined) showToast = optsOrMessageId.showToast;
-        if (typeof optsOrMessageId.getSettings === 'function') customGetSettings = optsOrMessageId.getSettings;
-    }
+export async function repairOrGenerateChoicesForMessage({
+    messageId = -1,
+    isPbtaActive,
+    showToast,
+    getSettings: customGetSettings = null,
+} = {}) {
 
     const ctx = typeof SillyTavern !== 'undefined' ? SillyTavern.getContext?.() : null;
     const chat = ctx?.chat;

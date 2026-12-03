@@ -3,7 +3,7 @@ import {
     buildInventoryBlock, parseSuggestedStarts, isVectorsWorldInfoEnabled, estimateTokens,
     stageCanonSource, clearStagedCanon, setModeOverride, shouldBrief, markBriefed, isBriefed,
 } from '../concierge-canon.js';
-import { buildArchivistBriefingPrompt, buildConciergeSystemPrompt } from '../concierge-prompt.js';
+import { buildArchivistBriefingPrompt, buildConciergeBuilderPrompt } from '../concierge-prompt.js';
 
 console.log('--- Running Concierge Archivist Briefing Test Suite ---');
 
@@ -52,7 +52,7 @@ setModeOverride('auto');
 const bp = buildArchivistBriefingPrompt();
 assert.ok(bp.includes('Do NOT emit [UPDATE_DOSSIER]'));
 assert.ok(bp.includes('[SUGGESTED_STARTS]'));
-assert.ok(buildConciergeSystemPrompt().includes('[CANON_INVENTORY]'));
+assert.ok(buildConciergeBuilderPrompt().includes('[CANON_INVENTORY]'));
 
 // ── Import & Commit Box & Manual Trigger Verification ──────────────────────────
 import fs from 'node:fs';

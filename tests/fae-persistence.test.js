@@ -10,9 +10,7 @@ import test, { describe, it } from 'node:test';
 import assert from 'node:assert';
 import {
     isFaeActive,
-    isFaeChat,
     isPbtAActive,
-    isPbtaChat,
     getActiveRulesetId,
     formatRulesetBadge,
     ensureActiveChatRulesetConsistency,
@@ -68,9 +66,7 @@ describe('FAE Ruleset Persistence & Cross-Chat Isolation', () => {
         }, mockSettings, mockCompSettings);
 
         assert.strictEqual(isFaeActive(faeChat, mockSettings, mockCompSettings), true);
-        assert.strictEqual(isFaeChat(faeChat, mockSettings, mockCompSettings), true);
         assert.strictEqual(isPbtAActive(faeChat, mockSettings, mockCompSettings), false);
-        assert.strictEqual(isPbtaChat(faeChat, mockSettings, mockCompSettings), false);
         assert.strictEqual(getActiveRulesetId(faeChat, mockSettings, mockCompSettings), 'fae');
 
         // B. Set PbtA active
@@ -82,9 +78,7 @@ describe('FAE Ruleset Persistence & Cross-Chat Isolation', () => {
         }, mockSettings, mockCompSettings);
 
         assert.strictEqual(isFaeActive(pbtaChat, mockSettings, mockCompSettings), false);
-        assert.strictEqual(isFaeChat(pbtaChat, mockSettings, mockCompSettings), false);
         assert.strictEqual(isPbtAActive(pbtaChat, mockSettings, mockCompSettings), true);
-        assert.strictEqual(isPbtaChat(pbtaChat, mockSettings, mockCompSettings), true);
         assert.strictEqual(getActiveRulesetId(pbtaChat, mockSettings, mockCompSettings), 'pbta');
 
         // C. Set D&D 5e active
@@ -96,13 +90,11 @@ describe('FAE Ruleset Persistence & Cross-Chat Isolation', () => {
         }, mockSettings, mockCompSettings);
 
         assert.strictEqual(isFaeActive(dndChat, mockSettings, mockCompSettings), false);
-        assert.strictEqual(isFaeChat(dndChat, mockSettings, mockCompSettings), false);
         assert.strictEqual(isPbtAActive(dndChat, mockSettings, mockCompSettings), false);
-        assert.strictEqual(isPbtaChat(dndChat, mockSettings, mockCompSettings), false);
         assert.strictEqual(getActiveRulesetId(dndChat, mockSettings, mockCompSettings), 'dnd5e');
     });
 
-    it('2. isFaeActive and isFaeChat accurately identify FAE partitions without explicit cartridge stamp', () => {
+    it('2. isFaeActive accurately identifies FAE partitions without explicit cartridge stamp', () => {
         mockCompSettings = { companionActiveCartridges: {} };
         const s = {
             chatStates: {

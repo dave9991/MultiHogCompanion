@@ -1,13 +1,12 @@
 import assert from 'node:assert';
 import { createEmptyDossier, applyDossierUpdates } from '../concierge-parser.js';
-import { buildConciergeSystemPrompt } from '../concierge-prompt.js';
+import { buildConciergeBuilderPrompt } from '../concierge-prompt.js';
 
 console.log('--- Running Concierge Title & Naming Test Suite ---');
 
-// 1. Verify system prompt includes title directive & guidance
-const prompt = buildConciergeSystemPrompt();
-assert.ok(prompt.includes('title: Punchy 2-3 word evocative campaign title'), 'Prompt missing title directive example');
-assert.ok(prompt.includes('Campaign Title:'), 'Prompt missing Campaign Title guideline in Session Zero flow');
+// 1. Verify builder prompt includes title directive & guidance
+const prompt = buildConciergeBuilderPrompt();
+assert.ok(prompt.includes('title: Punchy 2-3 word campaign title'), 'Prompt missing title directive example');
 assert.ok(prompt.includes('title:'), 'Prompt missing title in update tags list');
 console.log('✓ Concierge prompt includes clear 2-3 word title instructions');
 

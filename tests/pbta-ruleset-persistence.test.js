@@ -9,7 +9,6 @@
 import assert from 'assert';
 import {
     isPbtAActive,
-    isPbtaChat,
     formatRulesetBadge,
     persistPbtaChatState,
     ensureActiveChatRulesetConsistency,
@@ -44,7 +43,7 @@ globalThis.SillyTavern = {
     }),
 };
 
-// ── 1. Test isPbtAActive & isPbtaChat detection layers ─────────────────────────
+// ── 1. Test isPbtAActive detection layers ─────────────────────────────────────
 console.log('Testing isPbtAActive detection across multiple layers...');
 
 // Scenario A: Fresh factory D&D settings
@@ -53,7 +52,6 @@ mockSettings.chatStates = {};
 mockChatId = 'chat_dnd_stock';
 
 assert.strictEqual(isPbtAActive(mockChatId), false, 'Stock D&D must NOT be detected as PbtA');
-assert.strictEqual(isPbtaChat(mockChatId), false, 'Stock D&D must NOT be detected as PbtA chat');
 
 // Scenario B: PbtA snippets present in customSyspromptLibrary
 mockSettings.customSyspromptLibrary = [
@@ -73,7 +71,6 @@ mockSettings.chatStates[mockChatId] = {
 };
 
 assert.strictEqual(isPbtAActive(mockChatId), true, 'Partition pbtaCampaignDossier must identify as PbtA even if live library was wiped');
-assert.strictEqual(isPbtaChat(mockChatId), true, 'Partition pbtaCampaignDossier must identify as PbtA chat');
 
 // Scenario D: Partition setup has pbta snippet states
 mockSettings.chatStates['chat_pbta_setup_only'] = {
@@ -328,7 +325,6 @@ Object.assign(mockCompSettings, mockComp);
 const emptyRpgSettings = buildDefaultSettings();
 emptyRpgSettings.chatStates = { [cartChatId]: {} };
 assert.strictEqual(isPbtAActive(cartChatId, emptyRpgSettings), true, 'Explicit pbta cartridge must evaluate isPbtAActive as true even if MultiHog is wiped');
-assert.strictEqual(isPbtaChat(cartChatId, emptyRpgSettings), true, 'Explicit pbta cartridge must evaluate isPbtaChat as true');
 
 // Format badge using explicit cartridge
 const cartBadge = formatRulesetBadge(cartChatId, emptyRpgSettings);

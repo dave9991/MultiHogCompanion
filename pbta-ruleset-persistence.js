@@ -307,31 +307,6 @@ export function isPbtAActive(chatId = null, rpgSettings = null, companionSetting
 }
 
 /**
- * Check if a chat partition is bound to a PbtA campaign.
- *
- * @param {string|null} chatId
- * @param {object|null} [rpgSettings=null]
- * @returns {boolean}
- */
-export function isPbtaChat(chatId = null, rpgSettings = null, companionSettings = null) {
-    const activeCart = getCompanionActiveCartridge(chatId, rpgSettings, companionSettings);
-    if (activeCart?.cartridgeId === 'pbta') return true;
-    if (activeCart?.cartridgeId === 'fae' || activeCart?.cartridgeId === 'dnd5e') return false;
-
-    const s = rpgSettings || (typeof SillyTavern !== 'undefined' ? SillyTavern.getContext()?.extensionSettings?.rpg_tracker : null);
-    if (!s) return false;
-    const candidateIds = getCandidateChatIds(chatId, s);
-    for (const cid of candidateIds) {
-        const pbtaRuleset = s.chatStates?.[cid]?.pbtaCampaignDossier?.meta?.ruleset;
-        if (s.chatStates?.[cid]?.faeCampaignDossier || pbtaRuleset === 'fae' || pbtaRuleset === 'dnd5e') {
-            return false;
-        }
-        if (s.chatStates?.[cid]?.pbtaCampaignDossier) return true;
-    }
-    return isPbtAActive(chatId, s, companionSettings);
-}
-
-/**
  * Helper to detect FAE memo markers (resource knobs, tag pills, leverage barriers).
  *
  * @param {string} text
@@ -410,30 +385,6 @@ export function isFaeActive(chatId = null, rpgSettings = null, companionSettings
     }
 
     return false;
-}
-
-/**
- * Check if a chat partition is bound to an FAE campaign.
- *
- * @param {string|null} chatId
- * @param {object|null} [rpgSettings=null]
- * @param {object|null} [companionSettings=null]
- * @returns {boolean}
- */
-export function isFaeChat(chatId = null, rpgSettings = null, companionSettings = null) {
-    const activeCart = getCompanionActiveCartridge(chatId, rpgSettings, companionSettings);
-    if (activeCart?.cartridgeId === 'fae') return true;
-    if (activeCart?.cartridgeId === 'pbta' || activeCart?.cartridgeId === 'dnd5e') return false;
-
-    const s = rpgSettings || (typeof SillyTavern !== 'undefined' ? SillyTavern.getContext()?.extensionSettings?.rpg_tracker : null);
-    if (!s) return false;
-    const candidateIds = getCandidateChatIds(chatId, s);
-    for (const cid of candidateIds) {
-        if (s.chatStates?.[cid]?.faeCampaignDossier || s.chatStates?.[cid]?.pbtaCampaignDossier?.meta?.ruleset === 'fae') {
-            return true;
-        }
-    }
-    return isFaeActive(chatId, s, companionSettings);
 }
 
 /**
@@ -1601,9 +1552,7 @@ export function collectRulesetDiagnostics(chatId = null, rpgSettings = null, com
     const currentChatId = typeof globalThis._rpgCurrentChatId === 'function' ? globalThis._rpgCurrentChatId() : null;
     const candidates = getCandidateChatIds(chatId, s);
     const pbtaActive = isPbtAActive(chatId, s, companionSettings);
-    const pbtaChat = isPbtaChat(chatId, s, companionSettings);
     const faeActive = isFaeActive(chatId, s, companionSettings);
-    const faeChat = isFaeChat(chatId, s, companionSettings);
     const badge = formatRulesetBadge(chatId, s, companionSettings?.lastGenre || 'fantasy', companionSettings);
 
     // Identify which detection layers matched
@@ -1672,9 +1621,7 @@ export function collectRulesetDiagnostics(chatId = null, rpgSettings = null, com
     lines.push(`- **CompanionActiveCartridge**: ${activeCart ? `\`${JSON.stringify(activeCart)}\`` : '*(none set)*'}`);
     lines.push(`- **Ruleset Badge**: \`${badge.badgeText}\` (Active: \`${badge.isActive}\`, Ruleset: \`${badge.ruleset || 'dnd5e'}\`, Label: \`${badge.displayLabel}\`)`);
     lines.push(`- **isPbtAActive()**: \`${pbtaActive}\``);
-    lines.push(`- **isPbtaChat()**: \`${pbtaChat}\``);
     lines.push(`- **isFaeActive()**: \`${faeActive}\``);
-    lines.push(`- **isFaeChat()**: \`${faeChat}\``);
     lines.push(`- **Matching Detection Layers**: ${layerMatches.length > 0 ? layerMatches.join('; ') : 'None (evaluates as stock D&D 5e)'}`);
     lines.push('');
 

@@ -12,7 +12,6 @@ import { mergeDossierIntoLiveMemo, normalizePbtaMemo, syncLivePbtaMemoVitality }
 import { buildMonsterEntryContent } from './concierge-npc-format.js';
 import { buildPlayerCardBio } from './concierge-pc-format.js';
 import {
-    buildConciergeSystemPrompt,
     buildConciergeBuilderPrompt,
     buildConciergeCriticPrompt,
     buildConciergeTalkerPrompt,
@@ -127,10 +126,6 @@ export class PbtaSystemAdapter extends ConciergeSystemAdapter {
 
     getDefaultGear() {
         return ['Essential adventurer kit', 'Signature weapon (close, 2 Harm)'];
-    }
-
-    getSystemPrompt(options = {}) {
-        return buildConciergeSystemPrompt({ ...options, ruleset: 'pbta' });
     }
 
     getBuilderPrompt(options = {}) {

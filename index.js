@@ -110,9 +110,7 @@ import {
 } from './pbta-companion-bridge.js';
 import {
     isPbtAActive,
-    isPbtaChat,
     isFaeActive,
-    isFaeChat,
     formatRulesetBadge,
     persistPbtaChatState,
     isPersistingPbtaChatState,
@@ -2057,8 +2055,8 @@ export function initWandMenu() {
             const s = getSettings();
             const ctx = typeof SillyTavern !== 'undefined' ? SillyTavern.getContext?.() : null;
             const chatId = ctx?.getCurrentChatId?.() || ctx?.chatId || s.currentChatId || 'default';
-            const faeActive = isFaeChat(chatId, rpgSettings, s) || isFaeActive(chatId, rpgSettings, s);
-            const pbtaActive = !faeActive && (isPbtaChat(chatId, rpgSettings, s) || isPbtAActive(chatId, rpgSettings, s));
+            const faeActive = isFaeActive(chatId, rpgSettings, s);
+            const pbtaActive = !faeActive && isPbtAActive(chatId, rpgSettings, s);
             const pacingXp = getPartitionDossier(rpgSettings?.chatStates?.[chatId])?.config?.pacingXp
                 || getPartitionDossier(s?.chatStates?.[chatId])?.config?.pacingXp;
             const status = evaluateLevelUpEligibility(curMemo, faeActive ? 'fae' : (pbtaActive ? 'pbta' : null), { pacingXp });
@@ -2113,11 +2111,9 @@ export async function launchLevelUpOrRespecDesk({ isRespec = false } = {}) {
     const { openLevelUpModal } = await import('./level-up-ui.js');
 
     const dossier = ensureChatDossier(chatId, s, { memo: currentMemo });
-    const isFae = isFaeChat(chatId, rpgSettings, s)
-        || isFaeActive(chatId, rpgSettings, s)
+    const isFae = isFaeActive(chatId, rpgSettings, s)
         || dossier?.meta?.ruleset === 'fae';
-    const isPbta = !isFae && (isPbtaChat(chatId, rpgSettings, s)
-        || isPbtAActive(chatId, rpgSettings, s)
+    const isPbta = !isFae && (isPbtAActive(chatId, rpgSettings, s)
         || isDossierPbta(dossier));
 
     const rulesetKey = isFae ? 'fae' : (isPbta ? 'pbta' : (dossier.meta?.systemKey || 'dnd5e'));
@@ -2224,9 +2220,7 @@ export async function launchLevelUpOrRespecDesk({ isRespec = false } = {}) {
 // ── Ruleset Detection & State Recovery ──────────────────────────────────────────────
 export {
     isPbtAActive,
-    isPbtaChat,
     isFaeActive,
-    isFaeChat,
     formatRulesetBadge,
     persistPbtaChatState,
     ensureActiveChatRulesetConsistency,

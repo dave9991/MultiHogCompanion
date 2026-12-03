@@ -15,7 +15,6 @@ import {
     buildConciergeBuilderPrompt,
     buildConciergeCriticPrompt,
     buildConciergeTalkerPrompt,
-    buildConciergeSystemPrompt,
 } from '../concierge-prompt.js';
 import { buildPbtACartridge } from '../pbta-ruleset.js';
 import { buildCyoaPrompt } from '../cyoa-generator.js';
@@ -57,15 +56,11 @@ test('2. buildConciergeCriticPrompt enforces Move Anatomy and D&D Purge Check', 
     assert.ok(criticPrompt.includes('Purge D&D mechanics/disadvantage from [entity]'), 'Directive must guide Builder to purge disadvantage');
 });
 
-test('3. buildConciergeTalkerPrompt and buildConciergeSystemPrompt forbid D&D disadvantage', () => {
+test('3. buildConciergeTalkerPrompt forbids D&D disadvantage', () => {
     const talkerPrompt = buildConciergeTalkerPrompt();
     assert.ok(talkerPrompt.includes('No D&D Mechanics:'), 'Talker must have No D&D Mechanics point');
     assert.ok(talkerPrompt.includes('PbtA never uses advantage/disadvantage'), 'Talker must reject advantage/disadvantage');
     assert.ok(talkerPrompt.includes('+1 forward'), 'Talker must reference +1 forward');
-
-    const sysPrompt = buildConciergeSystemPrompt();
-    assert.ok(sysPrompt.includes('NEVER use advantage/disadvantage'), 'System prompt must reject advantage/disadvantage');
-    assert.ok(sysPrompt.includes('Do NOT copy D&D spell slots, numeric DCs, attack rolls, advantage/disadvantage'), 'Card reader section must ban advantage/disadvantage');
 });
 
 test('4. buildPbtACartridge suppresses base D&D constraints and installs clean PbtA constraints', () => {

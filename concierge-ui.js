@@ -484,7 +484,6 @@ export function resetConciergeState({ showGreeting = true, ruleset = null, genre
     activeNameRagSeeds = '';
     activeNameRagKey = '';
     window._mhcLastBuilderTransaction = null;
-    window._lastConciergeBuilderDiagnostic = null;
 
     renderDebugInspectorView(null);
     $('#mhc_chat_messages').empty();
@@ -837,7 +836,6 @@ async function runStageHarmonizationPass(stage, { upstreamDiff = '', agnosticBon
             activeDossierSnapshot: JSON.parse(JSON.stringify(activeDossier)),
         };
         window._mhcLastBuilderTransaction = harmDiagnostic;
-        window._lastConciergeBuilderDiagnostic = harmDiagnostic;
 
         // Build Talker system prompt AFTER activeDossier updates so it sees NameRAG-resolved names & state.
         const latestCanon = getStagedCanonEntries();
@@ -1004,7 +1002,6 @@ async function runStageAutoPass(stage, promptText, { agnosticBones = null, upstr
             activeDossierSnapshot: JSON.parse(JSON.stringify(activeDossier)),
         };
         window._mhcLastBuilderTransaction = autoPassDiagnostic;
-        window._lastConciergeBuilderDiagnostic = autoPassDiagnostic;
 
         // Build Talker system prompt AFTER activeDossier updates so it sees NameRAG-resolved names & state.
         let talkerSys = '';
@@ -2247,7 +2244,6 @@ async function handleUserSend() {
             activeDossierSnapshot: JSON.parse(JSON.stringify(activeDossier)),
         };
         window._mhcLastBuilderTransaction = transactionRecord;
-        window._lastConciergeBuilderDiagnostic = transactionRecord;
         renderDebugInspectorView(transactionRecord);
 
         // ── Stage 2: The Talker (Conversational Session Zero GM) ───────────
@@ -4209,7 +4205,7 @@ export function bindModalEvents() {
 
     // Copy Antigravity Debug Trace
     $('#mhc_concierge_modal').on('click', '.mhc-copy-debug-trace-btn', function () {
-        const trace = window._mhcLastBuilderTransaction || window._lastConciergeBuilderDiagnostic;
+        const trace = window._mhcLastBuilderTransaction;
         if (!trace) {
             toastr?.warning('No diagnostic trace found.');
             return;
@@ -4234,7 +4230,7 @@ export function bindModalEvents() {
  * @param {object} [tx]
  * @returns {string}
  */
-export function formatDiagnosticTrace(tx = (window._mhcLastBuilderTransaction || window._lastConciergeBuilderDiagnostic)) {
+export function formatDiagnosticTrace(tx = window._mhcLastBuilderTransaction) {
     return formatDiagnosticTraceParser(tx);
 }
 
@@ -4242,7 +4238,7 @@ export function formatDiagnosticTrace(tx = (window._mhcLastBuilderTransaction ||
  * Renders the latest Builder transaction state into the in-modal debug inspector.
  * @param {object} [tx]
  */
-export function renderDebugInspectorView(tx = (window._mhcLastBuilderTransaction || window._lastConciergeBuilderDiagnostic)) {
+export function renderDebugInspectorView(tx = window._mhcLastBuilderTransaction) {
     return renderDebugInspectorDom(tx, { activeDossier });
 }
 

@@ -32,8 +32,6 @@ import {
 } from '../concierge-parser.js';
 
 import {
-    buildConciergeSystemPrompt,
-    buildFaeConciergeSystemPrompt,
     buildConciergeBuilderPrompt,
     buildFaeConciergeBuilderPrompt,
     buildConciergeBuilderContext,
@@ -233,29 +231,20 @@ test('FAE Session Zero Concierge: Serialization to Markdown and Context Formatti
     assert.ok(healed.pools.body, 'Body pool preserved');
 });
 
-test('FAE Concierge System Prompts & Builder Prompt Routing', () => {
-    // 1. buildFaeConciergeSystemPrompt
-    const faePrompt = buildFaeConciergeSystemPrompt({ genreKey: 'cosmic_horror' });
-    assert.ok(faePrompt.includes('Freeform Attrition Engine (FAE)'));
-    assert.ok(faePrompt.includes('Single-Pass 4dF Resolution'));
-    assert.ok(faePrompt.includes('Two-Tier Pool Narration'));
-    assert.ok(faePrompt.includes('Strict Prohibition of D&D and 2d6 PbtA Mechanics'));
-    assert.ok(faePrompt.includes('NEVER output PbtA 2d6 moves'));
-    assert.ok(faePrompt.includes('The Trait Qualification Protocol (Cooperative Qualification)'));
-    assert.ok(faePrompt.includes('Tier A (Auto-Qualify Broad Traits)'));
-    assert.ok(faePrompt.includes('Tier B (Remove True Omnipotence with Clear Reason)'));
-    assert.ok(faePrompt.includes('Strong [for lifting, hauling, or breaching doors]'));
-    assert.ok(faePrompt.includes('Zero-Bookkeeping Model'));
-    assert.ok(faePrompt.includes('Companion: Name (Role)'));
-    assert.ok(faePrompt.includes('Companions as Combined Leverage'));
-    assert.ok(faePrompt.includes('osr_dungeon'));
-    assert.ok(faePrompt.includes('cyberpunk_noir'));
+test('FAE Concierge Builder & Talker Prompt Routing', () => {
+    // 1. buildFaeConciergeBuilderPrompt & buildFaeConciergeTalkerPrompt
+    const faeBuilder = buildFaeConciergeBuilderPrompt();
+    assert.ok(faeBuilder.includes('osr_dungeon'));
+    assert.ok(faeBuilder.includes('cyberpunk_noir'));
 
-    // 2. buildConciergeSystemPrompt routing
-    const routedFae = buildConciergeSystemPrompt({ ruleset: 'fae' });
+    const faeTalker = buildFaeConciergeTalkerPrompt();
+    assert.ok(faeTalker.includes('Freeform Attrition Engine'));
+
+    // 2. buildConciergeBuilderPrompt routing
+    const routedFae = buildConciergeBuilderPrompt({ ruleset: 'fae' });
     assert.ok(routedFae.includes('Freeform Attrition Engine (FAE)'));
 
-    const routedPbta = buildConciergeSystemPrompt({ ruleset: 'pbta' });
+    const routedPbta = buildConciergeBuilderPrompt({ ruleset: 'pbta' });
     assert.ok(routedPbta.includes('Powered by the Apocalypse'));
 
     // 3. buildFaeConciergeBuilderPrompt

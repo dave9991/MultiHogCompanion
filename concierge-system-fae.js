@@ -14,7 +14,6 @@ import { formatInitialFaeMemo, mergeDossierIntoLiveFaeMemo } from './fae-state-s
 import { buildMonsterEntryContent } from './concierge-npc-format.js';
 import { buildPlayerCardBio } from './concierge-pc-format.js';
 import {
-    buildFaeConciergeSystemPrompt,
     buildFaeConciergeBuilderPrompt,
     buildFaeConciergeCriticPrompt,
     buildFaeConciergeTalkerPrompt,
@@ -202,10 +201,6 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
 
     getDefaultGear() {
         return ['Essential explorer kit', 'Signature tool or weapon'];
-    }
-
-    getSystemPrompt(options = {}) {
-        return buildFaeConciergeSystemPrompt(options);
     }
 
     getBuilderPrompt(options = {}) {

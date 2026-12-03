@@ -19,15 +19,11 @@ import {
     buildContextAwareQuery,
     parseResolvedNameToken,
 } from '../namerag-hooks.js';
-import { buildConciergeSystemPrompt, buildConciergeBuilderPrompt } from '../concierge-prompt.js';
+import { buildConciergeBuilderPrompt } from '../concierge-prompt.js';
 
 console.log('--- Running NameRAG Integration & Diversity Test Suite ---');
 
-// 1. Verify Concierge prompts include anti-repetition guidance and Builder directives
-const prompt = buildConciergeSystemPrompt();
-assert.ok(prompt.includes('[NAME_DIVERSITY_SEEDS]'), 'Concierge prompt should contain NAME_DIVERSITY_SEEDS guideline');
-assert.ok(prompt.includes('repetitive LLM name tropes'), 'Prompt should instruct to avoid repetitive LLM clichés');
-
+// 1. Verify Concierge Builder prompt includes anti-repetition guidance and unique placeholder directives
 const builderPrompt = buildConciergeBuilderPrompt();
 assert.ok(builderPrompt.includes('[[NAME:'), 'Builder prompt must document unique placeholder tokens [[NAME:tag]]');
 assert.ok(builderPrompt.includes('Never invent cliché or repetitive LLM default names'), 'Builder prompt must instruct against cliché default names');

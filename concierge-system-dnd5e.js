@@ -22,7 +22,7 @@ import {
     partitionFeaturesAndAbilities,
 } from './level-up-blueprint.js';
 import { deriveHitDieForClass } from './level-up-scaffold.js';
-import { deduplicateFeatures, extractFeatureKey } from './level-up-runner.js';
+import { deduplicateFeatures } from './level-up-runner.js';
 import { applyDndSubfooterAlignment } from './dnd-fixes.js';
 import { CAMPAIGN_TEMPO_MODES, resolveCampaignTempo, resolveStartingPartyMembers, buildCampaignContextSnippets, formatFactionsMemoBlock } from './pbta-ruleset.js';
 import {

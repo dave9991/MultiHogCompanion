@@ -5,7 +5,6 @@
  * 1. healAndNormalizeDossier heals partial, legacy, or corrupted dossiers.
  * 2. parseMarkdownToDossier tolerates legacy header styles and auto-heals schemas.
  * 3. Harm capacity dial and protagonist harm stay strictly synchronized.
- * 4. reconstituteDossierWithAi structures unstructured outline text into a valid dossier.
  */
 
 import assert from 'node:assert';

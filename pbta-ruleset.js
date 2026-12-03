@@ -912,10 +912,9 @@ This roll is mandatory, always pre-return.
  * Builds the PbtA constraints section with anti-softballing, fictional positioning,
  * and resource exhaustion rules.
  *
- * @param {boolean} [_isFreeform=false] Whether freeform playstyle is active (kept for signature compatibility)
  * @returns {string} Formatted constraints XML block
  */
-export function buildPbtAConstraintsContent(_isFreeform = false) {
+export function buildPbtAConstraintsContent() {
     return `<constraints>
 <resolution_constraints>
 Never skip or reinterpret a 2d6 Move roll. Failures need real, logical consequences — NO ROUNDABOUT SUCCESS AFTER A FAIL. Mixed hits (7–9) demand a real complication or hard dilemma; Misses (6-) trigger immediate GM Hard Moves with no unearned bailouts or cosmetic softening. A second attempt after a miss requires a fundamentally different fictional approach; otherwise reject and prompt another action.
@@ -1691,7 +1690,7 @@ export function buildPbtACartridge(genreKey = 'fantasy', overrides = {}) {
         {
             id: 'pbta_base_override_constraints',
             tag: 'constraints',
-            content: buildPbtAConstraintsContent(isFreeform),
+            content: buildPbtAConstraintsContent(),
             enabled: true,
             scope: 'chat',
             icon: 'fa-lock-open',

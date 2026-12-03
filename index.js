@@ -41,7 +41,6 @@ import {
 } from './pbta-ruleset.js';
 import {
     FAE_GENRES,
-    FAE_CARTRIDGE_ID,
     resolveEffectiveFaeGenre,
     buildFaeCartridge,
     triggerEventOrRest,
@@ -86,8 +85,6 @@ import {
 import {
     openConciergeModal,
     refreshConciergeActiveContext,
-    renderDebugInspectorView,
-    formatDiagnosticTrace,
 } from './concierge-ui.js';
 import {
     getCampaignLorebookStatus,
@@ -95,7 +92,6 @@ import {
 } from './campaign-lore-sync.js';
 import {
     syncLivePbtaMemoVitality,
-    normalizePbtaMemo,
     forceRenderTrackerView,
 } from './pbta-vitality-sync.js';
 export { forceRenderTrackerView };
@@ -144,11 +140,7 @@ import {
 import {
     initCyoaSafetyNet,
     registerCyoaSlashCommands,
-    regenerateCyoaChoicesForMessage,
-    repairOrGenerateChoicesForMessage,
     handleWandCyoaFixOrReroll,
-    tryRepairMarkdownChoices,
-    applyRepairedMessage,
     repairMixedFooterAndChoicesInChat,
 } from './cyoa-safety-net.js';
 import {
@@ -172,14 +164,6 @@ export {
     handleLocationRerollClick,
     setActiveImagineChatId,
 };
-import {
-    generateCyoaChoices,
-    buildCyoaPrompt,
-    extractChoicesMarkup,
-    isProtagonistDowned,
-    isCyoaGenerating,
-    abortCyoaGeneration,
-} from './cyoa-generator.js';
 import {
     initAdventureChatRenameGuard,
     isAdventureActive,
@@ -2076,9 +2060,7 @@ export function initWandMenu() {
             const faeActive = isFaeChat(chatId, rpgSettings, s) || isFaeActive(chatId, rpgSettings, s);
             const pbtaActive = !faeActive && (isPbtaChat(chatId, rpgSettings, s) || isPbtAActive(chatId, rpgSettings, s));
             const pacingXp = getPartitionDossier(rpgSettings?.chatStates?.[chatId])?.config?.pacingXp
-                || getPartitionDossier(s?.chatStates?.[chatId])?.config?.pacingXp
-                || s.pbtaCampaignDossier?.[chatId]?.config?.pacingXp
-                || s.companionDossier?.[chatId]?.config?.pacingXp;
+                || getPartitionDossier(s?.chatStates?.[chatId])?.config?.pacingXp;
             const status = evaluateLevelUpEligibility(curMemo, faeActive ? 'fae' : (pbtaActive ? 'pbta' : null), { pacingXp });
             if (status.eligible) {
                 levelUpBtn.title = 'Milestone reached! Open Level-Up Desk to advance character';
@@ -2899,8 +2881,6 @@ if (typeof jQuery !== 'undefined') {
                     if (candidateDossiers.has(book)) {
                         const isClaimedByOther = otherStates.some(([_, state]) =>
                             getPartitionDossier(state)?.meta?.title === cleanId ||
-                            state?.campaignDossier?.meta?.title === cleanId ||
-                            state?.companionDossier?.meta?.title === cleanId ||
                             state?.boundDossier === book
                         );
                         if (!isClaimedByOther) {

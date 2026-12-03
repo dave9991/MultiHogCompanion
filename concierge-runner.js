@@ -14,8 +14,6 @@
 
 import { serializeDossierToMarkdown, isDefaultUntitledCampaignTitle } from './concierge-parser.js';
 import { formatInitialPbtaMemo, isAlliedCompanionRole, CAMPAIGN_TEMPO_MODES, resolveCampaignTempo } from './pbta-ruleset.js';
-import { formatInitialFaeMemo } from './fae-state-sync.js';
-import { buildFaeCartridge } from './fae-ruleset.js';
 import { getStagedCanonEntries, writeStagedCanon } from './concierge-canon.js';
 import { systemRegistry } from './concierge-system-registry.js';
 import './concierge-system-pbta.js';
@@ -1760,47 +1758,3 @@ export async function syncPbtaCampaignUpdates(rawDossier, onProgress = () => {},
         return { success: false, message: err.message || String(err) };
     }
 }
-
-/**
- * AI Maker Fallback: Sends malformed, legacy, or unstructured markdown to the
- * Concierge Builder model to reconstruct into a valid PbtA Campaign Dossier.
- *
- * @param {string} rawMarkdown
- * @param {(msg: string) => void} [onProgress]
- * @returns {Promise<object>} Healed PbtaCampaignDossier
- */
-export async function reconstituteDossierWithAi(rawMarkdown, onProgress = () => {}) {
-    onProgress('Consulting the AI Campaign Architect to heal dossier...');
-    const { sendConciergeRequest } = await import('./concierge-connection.js');
-    const { createEmptyDossier, applyDossierUpdates, healAndNormalizeDossier } = await import('./concierge-parser.js');
-
-    const prompt = `[TASK: RECONSTITUTE_CAMPAIGN_DOSSIER]
-You are the PbtA Campaign Architect. The following text contains an unstructured, corrupted, or legacy campaign outline.
-Your goal is to parse and reconstruct this campaign into a complete PbtA Campaign Dossier.
-Analyze the text and output complete [UPDATE_DOSSIER] blocks declaring:
-- [META] title, system (e.g. fantasy, scifi, horror), premise, tone [/META]
-- [PROTAGONIST] name, playbook, stats (Might +2, Agility +1, etc.), harm_max (default 5 or extracted), bio [/PROTAGONIST]
-- [NPC] name, role, appearance, demeanor, background, habits, strengths, flaws, relationship [/NPC] for any supporting characters
-- [MONSTER] name, harm, armor, attacks [/MONSTER] for any adversaries
-- [FACTION] name, agenda, standing [/FACTION] for any factions
-- [CONFIG] playstyle: cyoa_5, harm_max: 5 (or matching protagonist), party_mode: squad, simulation_depth: active_fronts [/CONFIG]
-
-SOURCE TEXT:
-${String(rawMarkdown || '').slice(0, 12000)}
-
-Output the [UPDATE_DOSSIER] ... [/UPDATE_DOSSIER] block now.`;
-
-    const response = await sendConciergeRequest([
-        { role: 'system', content: 'You are the PbtA Campaign Architect. Reconstruct the provided campaign into structured [UPDATE_DOSSIER] blocks.' },
-        { role: 'user', content: prompt },
-    ]);
-
-    let dossier = createEmptyDossier();
-    const updateResult = applyDossierUpdates(response || '', dossier);
-    dossier = updateResult.updatedDossier || dossier;
-
-    return healAndNormalizeDossier(dossier, rawMarkdown);
-}
-
-// Canonical alias for launching a Concierge Session Zero campaign (PbtA or FAE)
-export const executeConciergeCampaignLaunch = launchPbtaCampaign;

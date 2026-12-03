@@ -11,12 +11,11 @@
  * [CATALOG: FEAT-10] See FEATURES.md — Autonomous Level-Up Concierge & Class Progression Codex
  */
 
-import { formulateLevelUpProposal, applyLevelUpCommit, applyDossierCommitUpdate, extractFeatureKey, deduplicateFeatures, mergeUpgradedFeatures, collapseCodexProgression, ensureNamedFeature, matchesFeatureRemovalTarget, applyPbtaAdvanceSelection, applyFaeMilestoneSelection, resolveFaeGenreKey, extractConciergeDirectives, splitTopLevelDirectives, buildFaeMilestonePrompt } from './level-up-runner.js';
-import { getTierPerks, getCanonicalDndProgression, formatBlueprintSummary, parseBlueprintFromResponse, normalizeBlueprint, normalizeLevelEntry, formatTraitAsPill, partitionFeaturesAndAbilities } from './level-up-blueprint.js';
+import { formulateLevelUpProposal, applyLevelUpCommit, applyDossierCommitUpdate, extractFeatureKey, deduplicateFeatures, mergeUpgradedFeatures, collapseCodexProgression, ensureNamedFeature, matchesFeatureRemovalTarget, applyPbtaAdvanceSelection, applyFaeMilestoneSelection, extractConciergeDirectives, splitTopLevelDirectives, buildFaeMilestonePrompt } from './level-up-runner.js';
+import { getTierPerks, formatBlueprintSummary, parseBlueprintFromResponse, normalizeBlueprint, normalizeLevelEntry, formatTraitAsPill, partitionFeaturesAndAbilities } from './level-up-blueprint.js';
 import { sendConciergeRequest } from './concierge-connection.js';
-import { syncDossierToWorldInfoBook, persistCompanionDossier, parseCharacterBlockFromMemo } from './level-up-scaffold.js';
-import { PBTA_GENRES, formatMoveAsPill } from './pbta-ruleset.js';
-import { FAE_GENRES, sanitizeFaePositiveTags } from './fae-ruleset.js';
+import { persistCompanionDossier, parseCharacterBlockFromMemo } from './level-up-scaffold.js';
+import { formatMoveAsPill } from './pbta-ruleset.js';
 import { normalizeFaePill } from './fae-state-sync.js';
 import { loadActiveCampaignDossier } from './concierge-ui.js';
 import { systemRegistry } from './concierge-system-registry.js';

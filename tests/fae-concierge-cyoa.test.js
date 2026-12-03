@@ -57,7 +57,6 @@ import {
 } from '../cyoa-generator.js';
 
 import {
-    executeConciergeCampaignLaunch,
     launchPbtaCampaign,
 } from '../concierge-runner.js';
 
@@ -389,11 +388,6 @@ test('CYOA Choice Engine: Markup Extraction Resilience', () => {
     assert.ok(parsed.includes('<button>1. 🔫 Line up the silenced pistol'));
     assert.ok(parsed.includes('<button>5. 🛡️ Drop prone behind'));
     assert.ok(parsed.endsWith('</choices>'));
-});
-
-test('Concierge Runner: Campaign Launch Alias and Interface', () => {
-    assert.equal(typeof executeConciergeCampaignLaunch, 'function');
-    assert.equal(executeConciergeCampaignLaunch, launchPbtaCampaign);
 });
 
 describe('FAE Custom Genre & Custom Resource Pools', () => {

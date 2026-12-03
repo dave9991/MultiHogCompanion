@@ -3,7 +3,6 @@ import assert from 'node:assert';
 import {
     FAE_CARTRIDGE_ID,
     FAE_GENRES,
-    FAE_GENRE_SKELETONS,
     TEMPO_WINDOWS,
     isCompanionTag,
     getPacingSuggestion,
@@ -149,8 +148,6 @@ describe('Freeform Attrition Engine (FAE) — Core Mechanics & 4dF Dice', () => 
     test('FAE_GENRES.cosmic_horror.defaultPositiveTags matches Section 4.1 Trait Qualification', () => {
         const expected = ['Ex-Military', 'Calm [under gunfire and shock]', 'Quiet', 'Service Revolver'];
         assert.deepStrictEqual(FAE_GENRES.cosmic_horror.defaultPositiveTags, expected);
-        assert.deepStrictEqual(FAE_GENRE_SKELETONS.COSMIC_HORROR.defaultPositiveTags, expected);
-        assert.deepStrictEqual(FAE_GENRE_SKELETONS.cosmic_horror.defaultPositiveTags, expected);
     });
 
     test('FAE_GENRES.osr_dungeon.defaultPositiveTags includes Brother Marcus companion tag', () => {

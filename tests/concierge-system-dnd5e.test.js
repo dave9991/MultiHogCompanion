@@ -318,7 +318,7 @@ test('8. formatInitialMemo produces standard Day 0 MultiHog D&D state memo compl
 });
 
 test('9. concierge-parser parses D&D 5e [UPDATE_DOSSIER] with class, stats, features, abilities and derives title', async () => {
-    const { parseConciergeStateBlock, createEmptyDossier } = await import('../concierge-parser.js');
+    const { applyDossierUpdates, createEmptyDossier } = await import('../concierge-parser.js');
     const base = createEmptyDossier('dnd5e');
 
     const updateBlock = `\`\`\`
@@ -349,7 +349,7 @@ sensory: A bustling roadside inn filled with traders and tired travelers.
 [/UPDATE_DOSSIER]
 \`\`\``;
 
-    const updated = parseConciergeStateBlock(updateBlock, base);
+    const updated = applyDossierUpdates(updateBlock, base).updatedDossier;
 
     assert.equal(updated.meta.ruleset, 'dnd5e', 'Ruleset must be set to dnd5e');
     assert.equal(updated.protagonist.name, 'Donald', 'Protagonist name must be Donald');

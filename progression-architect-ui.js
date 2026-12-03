@@ -12,13 +12,9 @@
  */
 
 import {
-    CORE_DND_PROGRESSIONS,
     getCanonicalDndProgression,
     blueprintMatchesClass,
-    formatTraitAsPill,
     classifyFeatureKind,
-    partitionFeaturesAndAbilities,
-    normalizeBlueprint,
 } from './level-up-blueprint.js';
 import { deriveHitDieForClass } from './level-up-scaffold.js';
 import {
@@ -27,8 +23,8 @@ import {
     getCanonicalPbtaStats,
     resolveFaeGenreKey,
 } from './level-up-runner.js';
-import { PBTA_GENRES, resolveEffectivePbtaGenre, formatMoveAsPill } from './pbta-ruleset.js';
-import { FAE_GENRES, resolveEffectiveFaeGenre, normalizeCustomFaePools } from './fae-ruleset.js';
+import { resolveEffectivePbtaGenre, formatMoveAsPill } from './pbta-ruleset.js';
+import { resolveEffectiveFaeGenre, normalizeCustomFaePools } from './fae-ruleset.js';
 import { systemRegistry } from './concierge-system-registry.js';
 import { calculateDndModifier } from './concierge-system-dnd5e.js';
 import { escapeHtml } from './mhc-utils.js';

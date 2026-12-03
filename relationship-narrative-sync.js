@@ -34,8 +34,6 @@ function getMultiHogSettings() {
     if (fromCtx && typeof fromCtx === 'object') return fromCtx;
     const ext = getExtSettings();
     if (ext.rpg_tracker && typeof ext.rpg_tracker === 'object') return ext.rpg_tracker;
-    // Fallback if structured under multihog_dnd in legacy mock environments
-    if (ext.multihog_dnd?.rpgSettings) return ext.multihog_dnd.rpgSettings;
     ext.rpg_tracker = ext.rpg_tracker || {};
     return ext.rpg_tracker;
 }

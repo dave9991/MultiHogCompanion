@@ -614,18 +614,6 @@ Status: Circling [Barriers: 1. Unnatural Mist Veil -> 2. Supernatural Armor of A
 };
 
 /**
- * Backwards-compatible alias for FAE_GENRES supporting both camelCase and UPPERCASE access.
- */
-export const FAE_GENRE_SKELETONS = new Proxy(FAE_GENRES, {
-    get(target, prop) {
-        if (typeof prop === 'string') {
-            return target[prop] || target[prop.toLowerCase()];
-        }
-        return target[prop];
-    },
-});
-
-/**
  * Rolls a single Fudge die (-1, 0, or +1) using cryptographic rejection sampling
  * with Math.random fallback.
  *

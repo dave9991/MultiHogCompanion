@@ -14,7 +14,6 @@ import './concierge-system-fae.js';
 import { DND5E_GENRES } from './concierge-system-dnd5e.js';
 import { normalizeGameSystemDrivers, extractGameSystemTemplate } from './game-system-bridge.js';
 import {
-    NEXT_DOSSIER_BLOCK_LOOKAHEAD,
     cleanTargetName,
     stripConciergeStateBlocks,
     parseKeyValueLines,
@@ -2549,18 +2548,6 @@ export function applyDossierUpdates(text, dossier, options = {}) {
         recalibrateRuleset,
         designGameSystem,
     };
-}
-
-/**
- * Backward-compatible incremental parser that updates a live Campaign Dossier.
- * Delegates to applyDossierUpdates under the hood.
- *
- * @param {string} text Full response text from LLM
- * @param {object} dossier Current dossier to patch
- * @returns {object} Updated dossier clone
- */
-export function parseConciergeStateBlock(text, dossier) {
-    return applyDossierUpdates(text, dossier).updatedDossier;
 }
 
 /**

@@ -24,7 +24,6 @@ import {
     formatCharacterInspirationBlock,
     normalizeCharacterCard,
     resolveCardMacros,
-    stripSillyTavernMacros,
 } from './concierge-card-reader.js';
 import {
     fetchWorldInfoBook,
@@ -70,7 +69,6 @@ import {
     readStagedCanonFromBook,
 } from './concierge-canon.js';
 import {
-    buildConciergeSystemPrompt,
     buildArchivistBriefingPrompt,
     buildConciergeBuilderContext,
     buildConciergeCriticContext,
@@ -88,12 +86,9 @@ import {
 import {
     createEmptyDossier,
     stripConciergeStateBlocks,
-    parseConciergeStateBlock,
     applyDossierUpdates,
     parseDossierCritique,
     shouldRunContemplativeJudgePass,
-    formatDossierForContext,
-    formatChangelogForContext,
     serializeDossierToMarkdown,
     classifyBuilderReport,
     buildTalkerInstructionNotice,
@@ -105,7 +100,7 @@ import {
     isDefaultUntitledCampaignTitle,
     escapeHtml,
 } from './concierge-parser.js';
-import { launchPbtaCampaign, syncPbtaCampaignUpdates, reconstituteDossierWithAi, resolveCanonicalCampaignPrefix } from './concierge-runner.js';
+import { launchPbtaCampaign, syncPbtaCampaignUpdates, resolveCanonicalCampaignPrefix } from './concierge-runner.js';
 import { runRulesetArchitect } from './concierge-ruleset-architect.js';
 import {
     getExistingAdventureNames,

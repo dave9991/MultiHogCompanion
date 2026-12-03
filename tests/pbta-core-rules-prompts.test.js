@@ -59,8 +59,7 @@ assert.ok(/REALISM OVER BALANCE/.test(combatContent), 'combat includes realism o
 assert.ok(/RESOURCE & RANGE REJECTIONS/.test(combatContent), 'combat includes resource & range rejection rule');
 
 // Constraints builder insights
-const freeformConstraints = buildPbtAConstraintsContent(true);
-const cyoaConstraints = buildPbtAConstraintsContent(false);
+const cyoaConstraints = buildPbtAConstraintsContent();
 assert.ok(!/<output_constraints>/.test(cyoaConstraints), 'constraints eliminates decoupled CYOA remnant output_constraints');
 assert.ok(/NO ROUNDABOUT SUCCESS AFTER A FAIL/.test(cyoaConstraints), 'constraints include anti-softballing guardrail');
 assert.ok(/intimate strike at far range/i.test(cyoaConstraints), 'constraints enforce weapon tag range rejections');

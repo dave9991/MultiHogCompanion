@@ -8,10 +8,10 @@
  * [CATALOG: FEAT-10] See FEATURES.md — Autonomous Level-Up Concierge & Class Progression Codex
  */
 
-import { XP_LEVEL_THRESHOLDS, MAX_CHARACTER_LEVEL, getTierPerks, getCanonicalDndProgression, sanitizeFeatureList, formatTraitAsPill, classifyFeatureKind, partitionFeaturesAndAbilities } from './level-up-blueprint.js';
+import { XP_LEVEL_THRESHOLDS, MAX_CHARACTER_LEVEL, getTierPerks, sanitizeFeatureList, formatTraitAsPill, partitionFeaturesAndAbilities } from './level-up-blueprint.js';
 import { parseAbilitiesBlockFromMemo } from './level-up-scaffold.js';
 import { PBTA_GENRES, resolveEffectivePbtaGenre, formatMoveAsPill, splitTopLevelPillItems } from './pbta-ruleset.js';
-import { FAE_GENRES, resolveEffectiveFaeGenre, normalizeCustomFaePools, sanitizeFaePositiveTags, createInitialFaeState } from './fae-ruleset.js';
+import { FAE_GENRES, resolveEffectiveFaeGenre, normalizeCustomFaePools, createInitialFaeState } from './fae-ruleset.js';
 import { parseFaeStateFromMemo, formatFaeCharacterMemoBlock, normalizeFaePill } from './fae-state-sync.js';
 import { getPartitionDossier, setPartitionDossier } from './pbta-ruleset-persistence.js';
 

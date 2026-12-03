@@ -21,6 +21,7 @@ import {
 } from './concierge-parser.js';
 import { PBTA_GENRES } from './pbta-ruleset.js';
 import { parseResolvedNameToken } from './namerag-hooks.js';
+import { formatSpeciesWithGender } from './concierge-pc-format.js';
 import { systemRegistry } from './concierge-system-registry.js';
 import './concierge-system-pbta.js';
 import './concierge-system-fae.js';
@@ -320,6 +321,33 @@ export function renderBlueprintDeckDom({
         heroicEl: $('#mhc_deck_char_heroic_domain'),
     }, proto, activeDossier, { isUntouchedAndUnestablished, escapeHtml });
 
+    const protoSpeciesGender = (proto.species || proto.gender)
+        ? formatSpeciesWithGender(proto.species, proto.gender)
+        : '';
+    const protoBackground = proto.background
+        || proto.backstory
+        || (proto.bio && !proto.bio.includes('Species:') ? proto.bio : '');
+    const protoProfileLines = [
+        protoSpeciesGender ? ['Species', protoSpeciesGender] : null,
+        proto.appearance ? ['Look', proto.appearance] : null,
+        proto.equipment ? ['Gear', proto.equipment] : null,
+        proto.personality ? ['Personality', proto.personality] : null,
+        protoBackground ? ['Background', protoBackground] : null,
+        proto.habits ? ['Habits', proto.habits] : null,
+    ].filter(Boolean);
+    if (protoProfileLines.length > 0 && !isUntouchedAndUnestablished) {
+        const summarySuffix = protoSpeciesGender ? ` · <span style="opacity: 0.75; font-weight: normal;">${escapeHtml(protoSpeciesGender)}</span>` : '';
+        $('#mhc_deck_char_profile_summary').html(`🪪 Identity &amp; Profile${summarySuffix}`);
+        $('#mhc_deck_char_profile_detail').html(
+            protoProfileLines.map(([label, val]) =>
+                `<div style="font-size: 0.8em; opacity: 0.85;"><b>${label}:</b> ${escapeHtml(val)}</div>`
+            ).join('')
+        );
+        $('#mhc_deck_char_profile').show();
+    } else {
+        $('#mhc_deck_char_profile').hide();
+    }
+
     // Supporting Cast & Allies (NPCs) Card
     $('#mhc_deck_npc_count').text(npcs.length);
     const partyMembers = Array.isArray(activeDossier.party) ? activeDossier.party : [];
@@ -341,7 +369,11 @@ export function renderBlueprintDeckDom({
             });
             const role = n.role || (kind === 'party' ? 'Companion' : 'Ally');
             const demeanor = n.demeanor ? ` · <i>${n.demeanor}</i>` : '';
+            const npcSpeciesVal = (n.species || n.gender) ? formatSpeciesWithGender(n.species, n.gender) : '';
+            const speciesHtml = npcSpeciesVal ? `<div style="font-size: 0.8em; opacity: 0.85;"><b>Species:</b> ${escapeHtml(npcSpeciesVal)}</div>` : '';
             const app = n.appearance ? `<div style="font-size: 0.8em; opacity: 0.85;"><b>Look:</b> ${escapeHtml(n.appearance)}</div>` : '';
+            const equipHtml = n.equipment ? `<div style="font-size: 0.8em; opacity: 0.85;"><b>Gear:</b> ${escapeHtml(n.equipment)}</div>` : '';
+            const bgHtml = n.background ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Background:</b> ${escapeHtml(n.background)}</div>` : '';
             const rel = n.relationship ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Bond:</b> ${escapeHtml(n.relationship)}</div>` : '';
             const habitsHtml = n.habits ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Habits:</b> ${escapeHtml(n.habits)}</div>` : '';
             const strengthsHtml = n.strengths ? `<div style="font-size: 0.8em; opacity: 0.8;"><b>Strengths:</b> ${escapeHtml(n.strengths)}</div>` : '';
@@ -403,7 +435,10 @@ export function renderBlueprintDeckDom({
                         <span class="mhc-deck-item-toggle">▼</span>
                     </div>
                     <div class="mhc-deck-item-detail">
+                        ${speciesHtml}
                         ${app}
+                        ${equipHtml}
+                        ${bgHtml}
                         ${rel}
                         ${habitsHtml}
                         ${strengthsHtml}

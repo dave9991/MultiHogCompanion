@@ -187,7 +187,7 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
         const heroicDomainLine = (isHeroicTier && heroicDomain) ? `\n* **Heroic Domain:** ${heroicDomain}` : '';
 
         protagonistSection = `## 👤 Protagonist: ${p.name || 'Unnamed Adventurer'}
-* **Archetype:** ${p.playbook || 'Investigator'}${heroicDomainLine}${p.gender ? `\n* **Gender:** ${p.gender}` : ''}${p.species ? `\n* **Species:** ${p.species}` : ''}${p.appearance ? `\n* **Appearance:** ${p.appearance}` : ''}${p.equipment ? `\n* **Equipment:** ${p.equipment}` : ''}${p.personality ? `\n* **Personality:** ${p.personality}` : ''}
+* **Archetype:** ${p.playbook || 'Investigator'}${heroicDomainLine}${p.gender ? `\n* **Gender:** ${p.gender}` : ''}${p.species ? `\n* **Species:** ${p.species}` : ''}${p.appearance ? `\n* **Appearance:** ${p.appearance}` : ''}${p.equipment ? `\n* **Equipment:** ${p.equipment}` : ''}${p.personality ? `\n* **Personality:** ${p.personality}` : ''}${p.habits ? `\n* **Habits:** ${p.habits}` : ''}
 * **Background Bio:** ${p.bio || p.background || 'None'}
 
 ### 🧪 Resource Pools:

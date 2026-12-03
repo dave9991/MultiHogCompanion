@@ -187,18 +187,49 @@ console.log('Testing behavioral UI lifecycle, draft storage cleanup, and FAE/Pbt
         assert.strictEqual(getDraftStorageKey('fae'), 'mhc_concierge_draft_fae');
         assert.strictEqual(getDraftStorageKey('dnd5e'), 'mhc_concierge_draft_dnd5e');
 
-        // 3b. FAE deck specialization: Fictional Leverage label, visible party dial, hidden relationships dial
+        // 3b. FAE deck specialization: Fictional Leverage label, visible party dial, hidden relationships dial, and profile details
         resetConciergeState({ showGreeting: false, ruleset: 'fae' });
         const faeDossier = getActiveConciergeDossier();
+        faeDossier.protagonist.name = 'Kael';
+        faeDossier.protagonist.species = 'Human';
+        faeDossier.protagonist.gender = 'Non-binary';
+        faeDossier.protagonist.appearance = 'Wiry frame, ash-smudged cheeks';
+        faeDossier.protagonist.equipment = 'Waxed duster, brass lantern';
+        faeDossier.protagonist.personality = 'Methodical, dry-witted';
+        faeDossier.protagonist.background = 'Former cistern mapper';
+        faeDossier.protagonist.habits = 'Taps stone thresholds with a copper coin';
         faeDossier.npcs.push({
             name: 'Inspector Vance',
             role: 'Contact',
+            species: 'Human',
+            gender: 'Male',
+            equipment: 'Charcoal trench coat, revolver',
+            background: 'Disgraced precinct detective',
             movesOrBoons: 'Police archives access',
         });
         updateBlueprintDeck();
         assert.ok(
             harness.$('#mhc_deck_npcs_list').html().includes('<b>Fictional Leverage:</b> Police archives access'),
             'FAE NPC deck card must label movesOrBoons as Fictional Leverage'
+        );
+        assert.ok(
+            harness.$('#mhc_deck_npcs_list').html().includes('<b>Species:</b> Human (Male)')
+            && harness.$('#mhc_deck_npcs_list').html().includes('<b>Gear:</b> Charcoal trench coat, revolver')
+            && harness.$('#mhc_deck_npcs_list').html().includes('<b>Background:</b> Disgraced precinct detective'),
+            'FAE NPC deck card must render Species, Gear, and Background inside collapsible detail'
+        );
+        assert.strictEqual(
+            harness.getElement('#mhc_deck_char_profile')?.visible,
+            true,
+            'Blueprint deck must show collapsible #mhc_deck_char_profile when protagonist profile fields exist'
+        );
+        const profileHtml = harness.$('#mhc_deck_char_profile_detail').html();
+        for (const label of ['<b>Species:</b>', '<b>Look:</b>', '<b>Gear:</b>', '<b>Personality:</b>', '<b>Background:</b>', '<b>Habits:</b>']) {
+            assert.ok(profileHtml.includes(label), `Protagonist collapsible profile must render ${label}`);
+        }
+        assert.ok(
+            String(harness.$('#mhc_raw_markdown_text').val() || '').includes('* **Habits:** Taps stone thresholds with a copper coin'),
+            'FAE Markdown blueprint must include protagonist Habits'
         );
         assert.strictEqual(
             harness.getElement('#mhc_dial_party_btn')?.visible,

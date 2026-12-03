@@ -23,6 +23,7 @@ import {
     switchRulesetMode,
     updateBlueprintDeck,
     getActiveConciergeDossier,
+    loadActiveCampaignDossier,
 } from '../concierge-ui.js';
 import { installDomHarness } from './helpers/dom-harness.js';
 
@@ -284,6 +285,57 @@ console.log('Testing behavioral UI lifecycle, draft storage cleanup, and FAE/Pbt
             harness.$('#mhc_chat_messages').html().includes('Switched Session Zero mode'),
             'switchRulesetMode on a touched dossier must append mode-switch bubble'
         );
+
+        // 3f. CONC-036: loadActiveCampaignDossier reconciles FAE pools against live [CHARACTER] memo
+        const chatId = 'conc_036_fae_chat';
+        const staleDossier = createEmptyDossier('fae', 'cosmic_horror');
+        staleDossier.meta.conciergeCreated = true;
+        staleDossier.meta.title = 'Sunken Vault';
+        staleDossier.protagonist.name = 'Kael';
+        staleDossier.protagonist.pools = {
+            body: { key: 'body', label: 'Body', current: 8, max: 8, barColor: 'green' },
+            health: { key: 'health', label: 'Health', current: 8, max: 8, barColor: 'green' },
+            sanity: { key: 'sanity', label: 'Sanity', current: 6, max: 6, barColor: 'purple' },
+            supplies: { key: 'supplies', label: 'Supplies', current: 6, max: 6, barColor: 'amber' },
+        };
+        staleDossier.pools = staleDossier.protagonist.pools;
+        const liveMemo = `[CHARACTER]
+Kael (Relic Salvager): 8/8 HP | Pool: Health (8/8) | Scenes: 0/4 | XP: 0/4
+((BARPURPLE)) Sanity: 6/6
+((BARGOLD)) Supplies: 6/6
+FAE Knobs: Flee Grace: ON | Shift: +0 | Overflow: scar_and_ko | Tempo: gritty_default | Idle: 0t | Breather: READY
+((PILLS)) Positive Tags: Keen Trapfinder
+((PILLS)) Scars & Debuffs: None
+Status: Healthy
+[/CHARACTER]`;
+        const prevST = globalThis.SillyTavern;
+        globalThis.SillyTavern = {
+            getContext: () => ({
+                chatId,
+                getCurrentChatId: () => chatId,
+                extensionSettings: {
+                    rpg_tracker: {
+                        chatStates: {
+                            [chatId]: {
+                                currentMemo: liveMemo,
+                                pbtaCampaignDossier: staleDossier,
+                            },
+                        },
+                    },
+                },
+            }),
+        };
+        try {
+            const loaded = await loadActiveCampaignDossier(chatId);
+            assert.ok(loaded, 'loadActiveCampaignDossier must return the FAE dossier');
+            assert.deepStrictEqual(
+                Object.keys(loaded.protagonist.pools),
+                ['health', 'sanity', 'supplies'],
+                'CONC-036: loadActiveCampaignDossier must reconcile FAE pools to match live 3-pool memo without phantom Body pool'
+            );
+        } finally {
+            globalThis.SillyTavern = prevST;
+        }
     } finally {
         harness.cleanup();
     }

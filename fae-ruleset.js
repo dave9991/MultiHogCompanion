@@ -891,11 +891,30 @@ export function createInitialFaeState(genreKey = 'cosmic_horror', overrides = {}
     }
 
     if (overrides.pools && typeof overrides.pools === 'object') {
-        for (const [k, p] of Object.entries(overrides.pools)) {
-            if (clonedPools[k]) {
+        const overrideEntries = Object.entries(overrides.pools).filter(([, p]) => p && typeof p === 'object');
+        const shouldReplacePools = overrideEntries.length >= 2 || (overrideEntries.length === 1 && !clonedPools[overrideEntries[0][0]]);
+        if (shouldReplacePools) {
+            const replaced = {};
+            for (const [k, p] of overrideEntries) {
+                const basePool = clonedPools[k] || {};
+                replaced[k] = {
+                    ...basePool,
+                    ...p,
+                    key: p.key || basePool.key || k,
+                    label: p.label || basePool.label || k,
+                    barColor: p.barColor || basePool.barColor || 'green',
+                    passive_drain: p.passive_drain !== undefined
+                        ? (p.passive_drain ? { ...p.passive_drain } : null)
+                        : (basePool.passive_drain ? { ...basePool.passive_drain } : null),
+                };
+            }
+            for (const k of Object.keys(clonedPools)) {
+                delete clonedPools[k];
+            }
+            Object.assign(clonedPools, replaced);
+        } else {
+            for (const [k, p] of overrideEntries) {
                 clonedPools[k] = { ...clonedPools[k], ...p };
-            } else {
-                clonedPools[k] = { ...p, key: p.key || k };
             }
         }
     }

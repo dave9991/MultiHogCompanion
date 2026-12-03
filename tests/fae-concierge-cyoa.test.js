@@ -1182,4 +1182,25 @@ name: [[NAME:protagonist]]
         assert.equal(sanitizeHeroicDomain(''), '');
         assert.equal(sanitizeHeroicDomain(null), '');
     });
+
+    test('CONC-036: formatInitialFaeMemo with cyberpunk_noir genre and 3 custom protagonist pools omits Body pool', () => {
+        const dossier = {
+            meta: { ruleset: 'fae', systemKey: 'cyberpunk_noir' },
+            protagonist: {
+                name: 'Vex',
+                archetype: 'Netrunner',
+                positiveTags: ['Deck Jacked (neural intrusion)'],
+                pools: {
+                    health: { label: 'Health', current: 8, max: 8, barColor: 'green', recovery: 'rest', zero_debuff: 'Wounded', on_overflow: 'scar_and_ko' },
+                    resolve: { label: 'Resolve', current: 6, max: 6, barColor: 'purple', recovery: 'breather', zero_debuff: 'Shaken', on_overflow: 'redirect:health' },
+                    supplies: { label: 'Supplies', current: 5, max: 5, barColor: 'amber', recovery: 'resupply', zero_debuff: 'Out of Gear', on_overflow: 'scar_and_ko' },
+                },
+            },
+        };
+        const memo = formatInitialFaeMemo(dossier);
+        assert.ok(memo.includes('Pool: Health (8/8)'), 'Must use Health as primary pool');
+        assert.ok(memo.includes('Resolve: 6/6'), 'Must include Resolve pool');
+        assert.ok(memo.includes('Supplies: 5/5'), 'Must include Supplies pool');
+        assert.ok(!/\bBody:\s*\d+\/\d+/i.test(memo) && !memo.includes('Pool: Body'), 'Must NOT leak cyberpunk_noir Body pool as a 4th pool');
+    });
 });

@@ -1302,4 +1302,15 @@ Heroic Domain: Spellblade [short-range blink and arcane ward-breaking]
         assert.strictEqual(reconciled.state.pools.rad_load.current, 0);
         assert.strictEqual(reconciled.state.pools.health.current, 3, 'Health reduced 5 -> 3 after 2 rad_load overflow');
     });
+
+    test('9. CONC-036: createInitialFaeState replaces genre pools when explicit 3-pool overrides are provided (no phantom Body pool)', () => {
+        const customPools = {
+            health: { label: 'Health', current: 8, max: 8, barColor: 'green' },
+            sanity: { label: 'Sanity', current: 6, max: 6, barColor: 'purple' },
+            supplies: { label: 'Supplies', current: 6, max: 6, barColor: 'amber' },
+        };
+        const state = createInitialFaeState('post_apocalyptic', { pools: customPools });
+        assert.deepStrictEqual(Object.keys(state.pools), ['health', 'sanity', 'supplies'], 'Explicit 3-pool override must replace post_apocalyptic Body/Grit pools instead of creating a 4th pool');
+        assert.strictEqual(state.pools.body, undefined, 'Phantom body pool must not exist');
+    });
 });

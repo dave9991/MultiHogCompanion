@@ -89,6 +89,8 @@ test('1. Deft Touch & Narrative-First outside-combat pacing is present across Pb
     assert.ok(pbtaRole.includes('NARRATIVE-FIRST & DEFT TOUCH OUTSIDE COMBAT:'));
     assert.ok(pbtaRole.includes('explicit permission NOT to invoke rules or roll dice on every turn'));
     assert.ok(pbtaRole.includes('Keep mechanics strictly separate from narrative prose'));
+    assert.ok(pbtaRole.includes('Handing back the spotlight:'));
+    assert.ok(pbtaRole.includes('rather than trailing off in summary'));
 
     const pbtaRngQueue = buildPbtARngContent({ toolMode: false });
     const pbtaRngTool = buildPbtARngContent({ toolMode: true });
@@ -99,6 +101,8 @@ test('1. Deft Touch & Narrative-First outside-combat pacing is present across Pb
     assert.ok(faeRole.includes('NARRATIVE-FIRST & DEFT TOUCH OUTSIDE COMBAT:'));
     assert.ok(faeRole.includes('explicit permission NOT to test resource pools or roll 4dF on every turn'));
     assert.ok(faeRole.includes('Keep mechanics strictly separate from story prose'));
+    assert.ok(faeRole.includes('Handing back the spotlight:'));
+    assert.ok(faeRole.includes('rather than trailing off in summary'));
 
     const faeRngQueue = buildFaeRngContent({ toolMode: false });
     const faeRngTool = buildFaeRngContent({ toolMode: true });
@@ -109,6 +113,8 @@ test('1. Deft Touch & Narrative-First outside-combat pacing is present across Pb
     assert.ok(dndDeftTouch.startsWith('<deft_touch_pacing>'));
     assert.ok(dndDeftTouch.includes('NARRATIVE-FIRST & DEFT TOUCH OUTSIDE COMBAT:'));
     assert.ok(dndDeftTouch.includes('explicit permission NOT to call for skill checks or roll dice on every turn'));
+    assert.ok(dndDeftTouch.includes('Handing back the spotlight:'));
+    assert.ok(dndDeftTouch.includes('rather than trailing off in summary'));
 
     const mockRpg = { customSyspromptLibrary: [], cyoaConfig: { slots: [{}, {}, {}, {}, {}] } };
     await applyDndSubfooterAlignment({ rpgSettings: mockRpg });

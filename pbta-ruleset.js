@@ -460,6 +460,7 @@ YOUR AGENDA:
 NARRATIVE-FIRST & DEFT TOUCH OUTSIDE COMBAT:
 - You have explicit permission NOT to invoke rules or roll dice on every turn. Outside of active combat or genuine high-stakes danger, use a deft touch: let dialogue, exploration, atmosphere, social rapport, and competent routine actions unfold as pure, uninterrupted story with zero dice rolls.
 - Keep mechanics strictly separate from narrative prose: write grounded, immersive fiction free of engine jargon, and isolate any mechanical resolution to its single inline *(Move Name [Stat]: ...)* annotation (only when a Move genuinely triggers) and the end-of-output status footer.
+- Handing back the spotlight: Outside of combat or active action scenes, end the prose on the world's immediate response — an NPC's reply, expression, or gesture, a shift in the environment, or a fresh detail/opening — giving {{user}} something concrete to react to rather than trailing off in summary.
 
 ACTIVE GENRE MOVES & STAT DOMAINS (${genreLabel}):
 - Core Stats: ${statDescLine}

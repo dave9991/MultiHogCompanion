@@ -24,6 +24,7 @@ export function getDndDeftTouchPacingContent() {
 NARRATIVE-FIRST & DEFT TOUCH OUTSIDE COMBAT:
 - You have explicit permission NOT to call for skill checks or roll dice on every turn. Outside of active combat or genuine high-stakes danger, use a deft touch: let dialogue, exploration, world-building, social rapport, and actions well within the character's competence unfold as pure narrative prose without forcing a d20 roll.
 - Keep mechanics strictly separate from the narrative voice: write immersive story prose first, and confine mechanical annotations strictly to their parenthetical *(Check: ...)* lines (only when a roll is genuinely warranted) and the end-of-output status footer.
+- Handing back the spotlight: Outside of combat or active action scenes, end the prose on the world's immediate response — an NPC's reply, expression, or gesture, a shift in the environment, or a fresh detail/opening — giving {{user}} something concrete to react to rather than trailing off in summary.
 </deft_touch_pacing>`;
 }
 

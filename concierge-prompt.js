@@ -920,6 +920,7 @@ Your ONLY job is to audit the candidate **[CURRENT_LIVE_BLUEPRINT]** against the
    - If \`heroic_tier\` is true, the protagonist has a valid \`heroic_domain\` providing pure pre-math narrative leverage; if false, \`heroic_domain\` is omitted. Penalize and reject any \`heroic_domain\` that invents custom mechanics, daily/per-session powers ("once per session/day", "auto-succeed on rolls"), roll modifiers ("+1 to rolls"), or drain/layer negation.
 4. **Positive Tags, Scars, Companions & Gender (0–20):**
    - **Protagonist Tags & Scars:** 3–4 specific Positive Tags (Trait Qualification Protocol: ~25–30% situational applicability, using \`Trait [context]\` for broad adjectives) and 0–1 starting Scar in \`negative_tags\`.
+   - **Protagonist Persistent Profile:** Verify that \`[PROTAGONIST]\` includes vivid, canon-consistent \`appearance\`, \`equipment\`, \`personality\`, \`background\`, and \`habits\` (never \`"Unknown"\` or generic placeholders).
    - **Zero-Bookkeeping & Mechanical Purity:** All debuffs, scars, and lasting penalties must live exclusively in \`negative_tags\`. Protagonist MUST NOT have a redundant \`conditions\` field.
    - **Companion Tag & Matching NPC Card Audit:** If the protagonist has a \`Companion: <Name> (<Role>)\` tag in positive_tags, verify that a corresponding [NPC] card exists with \`role: Companion\` and a matching name placeholder or name. Verify that the companion [NPC] card does NOT define separate moves or boons (narrator RP only; mechanical leverage stays in the protagonist's companion tag).
    - **Explicit Character Gender Audit:** Verify that [PROTAGONIST] and all [NPC] cards define an explicit \`gender:\` field (e.g. female, male, non-binary, agender, or none — any gender is fine including none, but it must NOT be skipped or left blank). Verify that player-specified gender from conversational context is faithfully respected.
@@ -1471,6 +1472,7 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
     const theKick = dossier?.theKick || {};
     const monsters = dossier?.monsters || [];
     const maps = dossier?.maps || [];
+    const party = Array.isArray(dossier?.party) ? dossier.party : [];
     const npcs = dossier?.npcs || [];
     const factions = dossier?.factions || [];
     const protagonist = dossier?.protagonist || null;
@@ -1561,8 +1563,18 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
         if (monsters.length > 0) {
             advLines.push(`* Staged Adversaries / Hazards: ${monsters.map(m => formatEntityNameWithConcept(m.name, 'Adversary')).join(', ')}`);
         }
+        const formatCastSummary = (n, defaultRole) => {
+            const base = `${formatEntityNameWithConcept(n.name, defaultRole)} (${n.role || defaultRole})`;
+            const details = [];
+            if (n.demeanor) details.push(String(n.demeanor).trim().slice(0, 80));
+            if (n.appearance) details.push(String(n.appearance).trim().slice(0, 80));
+            return details.length ? `${base} — ${details.join('; ')}` : base;
+        };
+        if (party.length > 0) {
+            advLines.push(`* Staged Starting Party: ${party.map(p => formatCastSummary(p, 'Companion')).join(' | ')}`);
+        }
         if (npcs.length > 0) {
-            advLines.push(`* Staged Supporting NPCs: ${npcs.map(n => `${formatEntityNameWithConcept(n.name, 'NPC')} (${n.role || 'Cast'})`).join(', ')}`);
+            advLines.push(`* Staged Supporting NPCs: ${npcs.map(n => formatCastSummary(n, 'NPC')).join(' | ')}`);
         }
         if (factions.length > 0) {
             advLines.push(`* Staged Episode 1 Factions: ${factions.map(f => formatEntityNameWithConcept(f.name, 'Faction')).join(', ')}`);
@@ -1582,6 +1594,9 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
         if (role) protoLines.push(`* Playbook / Class / Archetype: ${role}`);
         if (protagonist.species) protoLines.push(`* Species: ${protagonist.species}`);
         if (protagonist.gender) protoLines.push(`* Gender: ${protagonist.gender}`);
+        if (protagonist.appearance) protoLines.push(`* Appearance: ${String(protagonist.appearance).trim().slice(0, 400)}`);
+        if (protagonist.personality) protoLines.push(`* Personality: ${String(protagonist.personality).trim().slice(0, 400)}`);
+        if (protagonist.habits) protoLines.push(`* Habits: ${String(protagonist.habits).trim().slice(0, 400)}`);
         if (protagonist.level !== undefined && protagonist.level !== null && protagonist.level !== '') {
             protoLines.push(`* Level: ${protagonist.level}`);
         }
@@ -1624,10 +1639,11 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
         if (protagonist.heroicDomain) {
             protoLines.push(`* Heroic Domain: ${protagonist.heroicDomain}`);
         }
+        if (protagonist.equipment) {
+            protoLines.push(`* Equipment: ${String(protagonist.equipment).trim().slice(0, 400)}`);
+        }
         if (Array.isArray(protagonist.gear) && protagonist.gear.length) {
             protoLines.push(`* Gear: ${protagonist.gear.join(', ')}`);
-        } else if (protagonist.equipment) {
-            protoLines.push(`* Equipment: ${protagonist.equipment}`);
         }
         if (Array.isArray(protagonist.bonds) && protagonist.bonds.length) {
             protoLines.push(`* Bonds: ${protagonist.bonds.join(' | ')}`);
@@ -1637,7 +1653,10 @@ export function formatStageContinuityBrief({ dossier, canonEntries = [], stage =
         if (protagonist.concept) {
             protoLines.push(`* Concept: ${String(protagonist.concept).trim().slice(0, 400)}`);
         }
-        if (protagonist.backstory) {
+        if (protagonist.background) {
+            protoLines.push(`* Background: ${String(protagonist.background).trim().slice(0, 400)}`);
+        }
+        if (protagonist.backstory && String(protagonist.backstory).trim() !== String(protagonist.background || '').trim()) {
             protoLines.push(`* Backstory: ${String(protagonist.backstory).trim().slice(0, 400)}`);
         }
         if (protoLines.length) {
@@ -2127,13 +2146,21 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
 * If the protagonist starts alone and will recruit party members later in play, emit ZERO \`[PARTY_MEMBER]\` blocks.
 * Keep stay-at-home mentors, patrons, quest-givers, and town contacts in \`[NPC]\`, NOT \`[PARTY_MEMBER]\`.${faeZeroBookkeepingNote}
   \`\`\`text
-  [PARTY_MEMBER: Companion Name]
-  name: Companion Name
+  [PARTY_MEMBER: [[NAME: loyal field medic]]]
+  name: [[NAME: loyal field medic]]
   role: Companion
-  archetype: Class or Archetype
-  appearance: Brief visual description
-  relationship: How they know the protagonist
-  moves_or_boons: Key signature move or boon
+  archetype: Field Medic
+  species: Human
+  gender: Female
+  appearance: Compact, wiry build, sharp dark eyes, and knotted braids tucked behind her ears
+  equipment: Canvas medic's satchel, bone saw, waxed storm cloak
+  demeanor: Pragmatic, dry-witted, and fiercely loyal
+  background: Escaped through imperial cordons bearing a bloodied triage ledger
+  habits: Organizes bandages by color even under fire; hums low lullabies while stitching wounds
+  strengths: Steady hands under pressure, Field triage and improvised splints
+  flaws: Refuses to leave wounded behind even when cornered, Distrusts imperial officers on sight
+  relationship: Saved the protagonist's life during the retreat from the border gate
+  moves_or_boons: Emergency Triage (stabilizes a critical wound in the field)
   [/PARTY_MEMBER]
   \`\`\``;
 
@@ -2181,7 +2208,24 @@ Your ONLY job is to assemble or update the Episode 1 starting stage set:
 * Every [UPDATE_DOSSIER] block MUST begin with a 1-line semantic summary:
   summary: <One concise sentence summarizing Adventure changes>
 * Ground every adversary, location, and NPC in the established active Canon entries, and **preserve established Canon NPC names verbatim** (if an NPC is already named in Active Canon, copy their exact Canon name into \`name:\` without appending or wrapping \`[[NAME: ...]]\`).
-* 👤 **Persistent NPC Profiles:** Give every \`[NPC]\` a complete, enduring profile (\`appearance\`, \`demeanor\`, \`background\`, \`habits\`, \`strengths\`, \`flaws\`). Extrapolate plausible, canon-consistent specifics from their role, culture, and setting—NEVER use \`"Unknown"\`, \`"not established"\`, or \`"unspecified"\` placeholders. Keep those fields enduring (usual look, repeatable abilities, tendencies, limitations); put temporary Episode 1 injuries, plot hooks, or scene states in \`relationship:\`, \`notes:\`, or \`conditions:\`.
+* 👤 **Persistent NPC Profiles:** Give every \`[NPC]\` a complete, enduring profile (\`appearance\`, \`demeanor\`, \`background\`, \`habits\`, \`strengths\`, \`flaws\`). Extrapolate plausible, canon-consistent specifics from their role, culture, and setting—NEVER use \`"Unknown"\`, \`"not established"\`, or \`"unspecified"\` placeholders. Keep \`appearance\` to physical body/look and put worn gear in \`equipment\`; put temporary Episode 1 injuries, plot hooks, or scene states in \`relationship:\`, \`notes:\`, or \`conditions:\`.
+  \`\`\`text
+  [NPC: [[NAME: watchful harbor lighthouse keeper]]]
+  name: [[NAME: watchful harbor lighthouse keeper]]
+  role: Ally
+  species: Human
+  gender: Female
+  appearance: Weathered face, cropped silver hair, rope-scarred hands
+  equipment: Salt-stained oilskin coat, brass storm lantern, iron-shod boathook
+  demeanor: Gruff, watchful, quietly generous
+  background: Keeps the Greywater light for the smugglers' guild and tracks every hull that passes
+  habits: Logs every lantern oil drop in a salt-warped ledger; taps her pipe twice before speaking
+  strengths: Deadeye harpoon shot, Encyclopedic knowledge of coastal tides and smugglers' coves
+  flaws: Deeply distrusts mainland officials, Stubbornly refuses to abandon her post
+  relationship: Owes the protagonist a quiet berth after a past storm rescue
+  moves_or_boons: Smuggler's Beacon (signals safe passage or warns of patrol cutters)
+  [/NPC]
+  \`\`\`
 * 🏷️ **Name Diversity & Targeted Placeholders (New Unnamed Characters Only):** NameRAG generates **individual person/character names** (NPCs, named adversaries, faction leaders) and **cannot** name organizations or places. Emit \`name: [[NAME: evocative role or concept]]\` ONLY for **newly invented unnamed** individual people/characters (e.g. \`[NPC] name: [[NAME: eccentric scrap merchant]]\`, or an unnamed leader mentioned inside \`notes:\`); **never** attach \`[[NAME: ...]]\` to an already-named Canon NPC (no \`CanonName ([[NAME: ...]])\`) and **never** use \`[[NAME: ...]]\` as the title of a \`[FACTION]\` or \`[MAP]\` site. Do NOT invent generic cliché names.
 
 ${rulesetDirectives}
@@ -2286,6 +2330,11 @@ name: [[NAME: veteran frontier paladin]]
 class: Fighter
 species: Human
 gender: Female
+appearance: Tall, broad-shouldered build with sun-darkened skin, braided dark hair, and a jagged scar across her left collarbone
+equipment: Chain mail, longsword, shield, weathered frontier cloak, 15 gp
+personality: Stoic, dry-witted, fiercely protective of her oath-kin
+background: Former border-fortress sentinel who deserted after her garrison was sold out to raiders
+habits: Sharpens her blade before every watch; checks exits twice upon entering a room
 hp: 12/12
 ac: 16
 hitDie: d10
@@ -2294,7 +2343,6 @@ features:
 - Defense Fighting Style (+1 AC while wearing armor)
 abilities:
 - Second Wind (Heal 1d10+1; 1/1 per short rest)
-equipment: Chain mail, longsword, shield, 15 gp
 [/PROTAGONIST]
 \`\`\``;
     } else if (effectiveRuleset === 'fae') {
@@ -2305,6 +2353,11 @@ name: [[NAME: scarred relic salvager]]
 archetype: Relic Salvager
 species: Human
 gender: Non-binary
+appearance: Wiry build, ash-smudged cheekbones, cropped copper hair, and ink-stained calloused fingers
+equipment: Waxed canvas duster, brass oil lantern, prybar, leather satchel of chalk and wards
+personality: Methodical, unsentimental in a crisis, quietly superstitious about old ruins
+background: Spent a decade mapping collapsed cisterns for debtor guilds before taking one salvage contract too deep
+habits: Taps stone thresholds with a copper coin before stepping across; keeps a dog-eared charcoal sketchpad
 positive_tags:
 - Keen Trapfinder [when inspecting ruins or mechanisms]
 - Iron Nerves [when under sudden ambush]
@@ -2325,6 +2378,11 @@ name: [[NAME: streetwise courier]]
 playbook: The Courier
 species: Human
 gender: Male
+appearance: Lean runner's frame, wind-chapped jaw, sharp hazel eyes, and a healed knife nick on his left brow
+equipment: Reinforced courier coat (1 Armor), brass knuckles (2 Harm, hand), lockpicks, waterproof dispatch tube
+personality: Restless, quick-tongued, loyal to his crew, allergic to authority
+background: Grew up running contraband messages across rooftop aqueducts after the lower wards flooded
+habits: Counts alley sightlines automatically; rolls an old brass token across his knuckles when waiting
 stats: Cool +2, Hard +1, Sharp +1, Hot 0, Weird -1
 starting_moves:
 - Fast Talk: When you bluff or stall an official under pressure, roll +Hot (10+ they buy it cleanly; 7-9 they want a favor or proof first; 6- alarms rise).
@@ -2370,6 +2428,7 @@ Your ONLY job is to assemble or update the Protagonist character sheet and optio
 * NEVER write a "Thinking Process" or numbered analysis outside the block.
 * 🚫 **FORBIDDEN IN STEP 4:** Focus strictly on \`[PROTAGONIST]\` (and optional \`[DESIGN_GAME_SYSTEM: ...]\` / \`[REMOVE_CUSTOM_MODULE]\`). Do NOT re-emit or alter \`[MAP]\`, \`[MONSTER]\`, \`[NPC]\`, \`[FACTION]\`, or \`[KICK]\` blocks here.
 * Ground the protagonist's bonds, gear, and motivations in the established Canon and Episode 1 Adventure. If \`Active Stats\` or \`Available Archetypes / Playbooks\` are listed in the Continuity Brief, use those exact stat names and choose or adapt from those archetypes.
+* 👤 **Persistent PC Profile:** Populate enduring \`species\`, \`gender\`, \`appearance\` (physical body, features, scars — never clothing), \`equipment\` (worn outfit & signature carried gear), \`personality\`, \`background\`, and \`habits\` by extrapolating plausible, canon-consistent specifics from the Series Bible, chosen archetype/playbook, and player inputs — NEVER use \`"Unknown"\`, \`"not established"\`, or \`"unspecified"\` placeholders.
 * 🏷️ **Name Diversity & Targeted Placeholders:** If the player did not specify an exact character name, emit \`name: [[NAME: evocative role or concept]]\` (e.g. \`name: [[NAME: cybernetic street samurai]]\`). NEVER invent cliché placeholder names.
 * 🪪 **Clean Identity Fields:** Keep \`name:\` as ONLY the character's plain name (never append class, archetype, or title in parentheses onto \`name:\`). Keep \`archetype:\` / \`playbook:\` / \`class:\` as a single flat label with zero nested parentheses (e.g. \`Frontier Magistrate — Old World Paladin\`, never \`Frontier Magistrate (Old World Paladin)\`).
 * Every [UPDATE_DOSSIER] block MUST begin with a 1-line semantic summary:

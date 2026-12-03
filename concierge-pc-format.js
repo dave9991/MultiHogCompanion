@@ -179,6 +179,7 @@ export function buildPlayerCardBio(p = {}, names = FALLBACK_PC_SECTION_NAMES, op
     let bgVal = existing['background']
         || existing['brief background']
         || p.background
+        || p.backstory
         || (p.bio && !Object.keys(existing).length ? p.bio : null)
         || `A seasoned ${p.playbook || p.archetype || 'adventurer'} navigating dangerous terrain.`;
 

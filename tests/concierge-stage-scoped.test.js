@@ -894,4 +894,44 @@ const faeDuoPrompt = buildStage3AdventureBuilderPrompt(faeDuoDossier, []);
 assert.ok(faeDuoPrompt.includes('Active Party Mode (`duo` — Party Mechanics ON)'), 'CONC-034: FAE duo Stage 3 prompt must enable [PARTY_MEMBER]');
 assert.ok(faeDuoPrompt.includes('FAE Zero-Bookkeeping Model'), 'CONC-034: FAE duo Stage 3 prompt must document Zero-Bookkeeping Companion folding');
 
+// ── 14. CONC-035: NPC & PC Persistent Profile Enrichment Across Steps 3–4 ────
+console.log('14. Testing CONC-035 NPC & PC profile enrichment across Steps 3–4...');
+for (const ruleset of ['fae', 'pbta', 'dnd5e']) {
+    const s4Dossier = createEmptyDossier(ruleset);
+    const s4Prompt = buildStage4CharacterBuilderPrompt(s4Dossier, []);
+    for (const field of ['appearance:', 'equipment:', 'personality:', 'background:', 'habits:']) {
+        assert.ok(s4Prompt.includes(field), `CONC-035: Stage 4 ${ruleset} prompt must include ${field}`);
+    }
+    assert.ok(s4Prompt.includes('Persistent PC Profile'), `CONC-035: Stage 4 ${ruleset} prompt must include Persistent PC Profile directive`);
+}
+
+assert.ok(faeDuoPrompt.includes('[NPC: [[NAME:'), 'CONC-035: Stage 3 prompt must include [NPC] schema example');
+for (const field of ['species:', 'gender:', 'equipment:', 'habits:', 'strengths:', 'flaws:']) {
+    assert.ok(faeDuoPrompt.includes(field), `CONC-035: Stage 3 prompt must include ${field} in [NPC]/[PARTY_MEMBER] schema`);
+}
+
+const briefDossier = createEmptyDossier('fae');
+briefDossier.party = [
+    { name: 'Sister Valeria', role: 'Companion', demeanor: 'Calm, resolute', appearance: 'Tall with silver-streaked braid' },
+];
+briefDossier.npcs = [
+    { name: 'Captain Thorne', role: 'Ally', demeanor: 'Gruff veteran', appearance: 'Scarred jaw, iron hook' },
+];
+briefDossier.protagonist = {
+    name: 'Kael',
+    archetype: 'Relic Salvager',
+    appearance: 'Wiry frame, ash-smudged cheeks',
+    equipment: 'Waxed duster, brass lantern',
+    personality: 'Methodical and dry-witted',
+    background: 'Former cistern mapper',
+    habits: 'Taps stone thresholds with a copper coin',
+};
+const charBrief = formatStageContinuityBrief({ dossier: briefDossier, canonEntries: [], stage: 'character' });
+assert.ok(charBrief.includes('Staged Starting Party: Sister Valeria (Companion) — Calm, resolute; Tall with silver-streaked braid'), 'CONC-035: Continuity brief must serialize Starting Party demeanor/appearance');
+assert.ok(charBrief.includes('Staged Supporting NPCs: Captain Thorne (Ally) — Gruff veteran; Scarred jaw, iron hook'), 'CONC-035: Continuity brief must serialize NPC demeanor/appearance');
+assert.ok(charBrief.includes('* Appearance: Wiry frame, ash-smudged cheeks'), 'CONC-035: Continuity brief must serialize protagonist appearance');
+assert.ok(charBrief.includes('* Personality: Methodical and dry-witted'), 'CONC-035: Continuity brief must serialize protagonist personality');
+assert.ok(charBrief.includes('* Background: Former cistern mapper'), 'CONC-035: Continuity brief must serialize protagonist background');
+assert.ok(charBrief.includes('* Habits: Taps stone thresholds with a copper coin'), 'CONC-035: Continuity brief must serialize protagonist habits');
+
 console.log('--- ALL CONCIERGE STAGE-SCOPED PROMPT & DIRECTIVE TESTS PASSED! ---');

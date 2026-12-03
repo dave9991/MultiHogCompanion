@@ -567,7 +567,7 @@ Status: Healthy
         assert.ok(!systemPrompt.includes('[Stepping-Stone:'));
     });
 
-    test('6. formatInitialFaeMemo with companion NPCs, maps, and factions renders [PARTY], [DUNGEON], and [FACTIONS]', () => {
+    test('6. formatInitialFaeMemo with companion NPCs, maps, and factions folds companions into [CHARACTER] Positive Tags without emitting [PARTY]', () => {
         const dossier = {
             genreKey: 'osr_dungeon',
             config: { partyMode: 'party' },
@@ -623,15 +623,9 @@ Status: Healthy
         assert.ok(memo.includes('((BARGOLD)) Torch & Supplies: 6/6'), 'Must include secondary Torch & Supplies bar');
         assert.ok(memo.includes('Companion: Bran (Torchbearer)'), 'Must fold companion into protagonist Positive Tags in [CHARACTER]');
 
-        // Verify Party
-        assert.ok(memo.includes('[PARTY]'), 'Must include [PARTY] block for companions');
-        assert.ok(memo.includes('- Bran (Torchbearer): 10/10 HP | Pool: Health (10/10)'), 'Must format companion with primary pool and HP');
-        assert.ok(memo.includes('Appearance: Lanky youth clutching a sputtering oil lantern'), 'Must include companion appearance');
-        assert.ok(memo.includes('((PILLS)) Positive Tags: Keen Eyed (spotting traps)'), 'Must format companion positive tags');
-        assert.ok(memo.includes('((PILLS)) Boons: Oil Flasks (3 Uses)'), 'Must format companion boons');
-        assert.ok(memo.includes('((PILLS)) Scars & Debuffs: None'), 'Must format initial clean debuffs');
-        assert.ok(memo.includes('Status: Healthy'), 'Must format companion status');
-        assert.ok(!memo.includes('Gargoyle Guard'), 'Must exclude non-companion NPCs from [PARTY]');
+        // Verify Zero-Bookkeeping: companions fold into [CHARACTER] Positive Tags, never [PARTY]
+        assert.ok(!memo.includes('[PARTY]'), 'FAE initial memo must NOT emit a [PARTY] block');
+        assert.ok(!memo.includes('Gargoyle Guard'), 'Must exclude non-companion NPCs from [CHARACTER]');
 
         // Verify Dungeon
         assert.ok(memo.includes('[DUNGEON]\nActive Site: The Sunken Catacombs\nThreat: HIGH\n[/DUNGEON]'), 'Must include [DUNGEON] block');
@@ -664,6 +658,25 @@ Status: Healthy
         assert.ok(!memo.includes('[PARTY]'), 'Must NOT include [PARTY] when partyMode is solo');
         assert.ok(!memo.includes('Bran'));
         assert.ok(memo.includes('[COMBAT]\nActive: false\n[/COMBAT]'));
+    });
+
+    test('7b. formatInitialFaeMemo with dossier.party in duo mode folds party members into [CHARACTER] Positive Tags without emitting [PARTY]', () => {
+        const duoDossier = {
+            genreKey: 'osr_dungeon',
+            config: { partyMode: 'duo' },
+            protagonist: {
+                name: 'Lou',
+                archetype: 'The Sellsword',
+                positiveTags: ['Shield Wall (defense)'],
+            },
+            party: [
+                { name: 'Sister Valeria', role: 'Companion', archetype: 'Cleric' },
+            ],
+        };
+
+        const memo = formatInitialFaeMemo(duoDossier);
+        assert.ok(memo.includes('Companion: Sister Valeria (Cleric)'), 'Must fold dossier.party member into [CHARACTER] Positive Tags');
+        assert.ok(!memo.includes('[PARTY]'), 'Must NOT emit [PARTY] block in FAE duo mode');
     });
 
     test('8. formatInitialFaeMemo does not duplicate companion if already present in positive_tags', () => {

@@ -2055,7 +2055,7 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
   [CONFIG]
   playstyle: cyoa_5
   simulation_depth: active_fronts
-  party_mode: squad
+  party_mode: solo
   flee_grace_toggle: true
   base_attrition_shift: 0
   action_tempo: gritty_default
@@ -2116,13 +2116,16 @@ export function buildStage3AdventureBuilderPrompt(dossier, canonEntries = [], { 
     const activeTempoKey = resolveCampaignTempo(dossier);
     const activeTempoMode = CAMPAIGN_TEMPO_MODES[activeTempoKey] || CAMPAIGN_TEMPO_MODES.gritty_default;
     const activePartyMode = String(dossier?.config?.partyMode || (effectiveRuleset === 'fae' ? 'solo' : 'squad')).toLowerCase();
+    const faeZeroBookkeepingNote = effectiveRuleset === 'fae'
+        ? '\n* **FAE Zero-Bookkeeping Model:** Starting `[PARTY_MEMBER]` companions are folded into `[CHARACTER]` Positive Tags (`Companion: Name (Archetype)`) at launch — FAE never uses a separate `[PARTY]` block or per-companion HP.'
+        : '';
     const partyModeDirective = activePartyMode === 'solo'
         ? `### 🛡️ Active Party Mode (\`solo\` — Party Mechanics OFF):
 * Do NOT emit \`[PARTY_MEMBER]\` blocks. If the protagonist has a non-combatant traveling companion or contact, put them in \`[NPC]\` instead so they are tracked in prose/lore without a combat party block.`
         : `### 🛡️ Active Party Mode (\`${activePartyMode}\` — Party Mechanics ON):
 * Use \`[PARTY_MEMBER]\` ONLY for companions who actively start in the protagonist's party on Turn 1.
 * If the protagonist starts alone and will recruit party members later in play, emit ZERO \`[PARTY_MEMBER]\` blocks.
-* Keep stay-at-home mentors, patrons, quest-givers, and town contacts in \`[NPC]\`, NOT \`[PARTY_MEMBER]\`.
+* Keep stay-at-home mentors, patrons, quest-givers, and town contacts in \`[NPC]\`, NOT \`[PARTY_MEMBER]\`.${faeZeroBookkeepingNote}
   \`\`\`text
   [PARTY_MEMBER: Companion Name]
   name: Companion Name

@@ -386,8 +386,8 @@ export function renderBlueprintDeckDom({
 
             const moveBtn = ((cfg.partyMode || 'squad') !== 'solo')
                 ? (kind === 'party'
-                    ? `<button type="button" class="menu_button mhc-deck-move-party-btn" data-move-dir="to-npc" data-move-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #93c5fd; border-color: rgba(59,130,246,0.35); margin-left: auto; margin-right: 4px;" title="Move to World NPCs (not in Turn 1 [PARTY])">→ NPC</button>`
-                    : `<button type="button" class="menu_button mhc-deck-move-party-btn" data-move-dir="to-party" data-move-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #34d399; border-color: rgba(16,185,129,0.35); margin-left: auto; margin-right: 4px;" title="Promote to Starting Party (joins Turn 1 [PARTY])">+ Party</button>`)
+                    ? `<button type="button" class="menu_button mhc-deck-move-party-btn" data-move-dir="to-npc" data-move-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #93c5fd; border-color: rgba(59,130,246,0.35); margin-left: auto; margin-right: 4px;" title="${isFae ? 'Move to World NPCs (not a Turn 1 Companion tag)' : 'Move to World NPCs (not in Turn 1 [PARTY])'}">→ NPC</button>`
+                    : `<button type="button" class="menu_button mhc-deck-move-party-btn" data-move-dir="to-party" data-move-target="${escapeHtml(cleanName)}" style="padding: 1px 6px; font-size: 0.72em; color: #34d399; border-color: rgba(16,185,129,0.35); margin-left: auto; margin-right: 4px;" title="${isFae ? 'Promote to Starting Party (adds Companion: Positive Tag)' : 'Promote to Starting Party (joins Turn 1 [PARTY])'}">+ Party</button>`)
                 : '';
             const removeMargin = moveBtn ? 'margin-right: 4px;' : 'margin-left: auto; margin-right: 4px;';
             const icon = kind === 'party' ? '🛡️' : '👤';

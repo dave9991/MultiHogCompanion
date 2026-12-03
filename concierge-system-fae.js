@@ -272,7 +272,7 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
     }
 
     hasDial(dialName) {
-        return ['playstyle', 'heroicTier', 'actionTempo', 'harmShift', 'fleeGrace', 'simulationDepth', 'cyoaEmojis', 'randomEvents'].includes(dialName);
+        return ['playstyle', 'partyMode', 'heroicTier', 'actionTempo', 'harmShift', 'fleeGrace', 'simulationDepth', 'cyoaEmojis', 'randomEvents'].includes(dialName);
     }
 
     isProtagonistConfigured(protagonist) {
@@ -407,7 +407,9 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
             .text(`⏱️ Tempo: ${tempoLabel}`)
             .show();
 
-        $('#mhc_dial_party_btn').hide();
+        const partyMode = cfg.partyMode || 'solo';
+        const partyLabel = partyMode.charAt(0).toUpperCase() + partyMode.slice(1);
+        $('#mhc_dial_party_btn').text(`👥 Party: ${partyLabel}`).show();
         $('#mhc_dial_relationships_btn').hide();
     }
 

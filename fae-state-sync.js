@@ -973,55 +973,6 @@ export function formatInitialFaeMemo(faeStateOrGenreKey = 'cosmic_horror', optio
     // [CHARACTER]
     blocks.push(formatFaeCharacterMemoBlock(state));
 
-    // [PARTY] if companion NPCs exist and partyMode !== 'solo'
-    if (companions.length > 0) {
-        const partyLines = ['[PARTY]'];
-        const primaryPool = Object.values(state.pools || {})[0] || { label: 'Health', max: 8 };
-        const primaryLabel = primaryPool.label || 'Health';
-        const primaryMax = primaryPool.max || 8;
-
-            for (let i = 0; i < companions.length; i++) {
-                const comp = companions[i];
-                const cName = (comp.name || 'Companion').trim();
-                let cArchetype = comp.archetype || comp.playbook || '';
-                if (!cArchetype) {
-                    const rawRole = (comp.role || 'Companion').replace(/\s*\([^)]*\)/g, '').trim();
-                    cArchetype = rawRole || 'Companion';
-                }
-                cArchetype = cArchetype.replace(/[()]/g, '').trim() || 'Companion';
-
-                const cAppearance = (comp.appearance || comp.description || (comp.demeanor ? `${comp.demeanor} demeanor` : '')).trim();
-
-                const rawTags = comp.positiveTags || comp.tags || comp.moves || ['Resourceful (adept survivor)'];
-                const tagsList = Array.isArray(rawTags)
-                    ? rawTags
-                    : typeof rawTags === 'string'
-                        ? splitTopLevelPillItems(rawTags)
-                        : [String(rawTags)];
-                const cTagsStr = tagsList.map(t => normalizeFaePill(t)).filter(Boolean).join(', ') || 'Resourceful (adept survivor)';
-
-                const rawBoons = comp.boons || comp.gear || ['Field Kit (1 Use)'];
-                const boonsList = Array.isArray(rawBoons)
-                    ? rawBoons
-                    : typeof rawBoons === 'string'
-                        ? splitTopLevelPillItems(rawBoons)
-                        : [String(rawBoons)];
-                const cBoonsStr = boonsList.map(b => normalizeFaePill(b)).filter(Boolean).join(', ') || 'Field Kit (1 Use)';
-
-                if (i > 0) partyLines.push('');
-                partyLines.push(
-                    `- ${cName} (${cArchetype}): ${primaryMax}/${primaryMax} HP | Pool: ${primaryLabel} (${primaryMax}/${primaryMax})`,
-                    ...(cAppearance ? [`Appearance: ${cAppearance}`] : []),
-                    `((PILLS)) Positive Tags: ${cTagsStr}`,
-                    `((PILLS)) Boons: ${cBoonsStr}`,
-                    `((PILLS)) Scars & Debuffs: None`,
-                    `Status: Healthy`
-                );
-            }
-            partyLines.push('[/PARTY]');
-            blocks.push(partyLines.join('\n'));
-        }
-
     // [DUNGEON] if maps exist
     if (isObj && faeStateOrGenreKey.maps?.[0]?.site) {
         blocks.push(`[DUNGEON]\nActive Site: ${faeStateOrGenreKey.maps[0].site}\nThreat: ${faeStateOrGenreKey.maps[0].threat || 'MODERATE'}\n[/DUNGEON]`);
@@ -1293,10 +1244,14 @@ export function mergeDossierIntoLiveFaeMemo(liveMemo, dossier, charName = null) 
     }
 
     // Fold companions into [CHARACTER] positive tags per Zero-Bookkeeping Model if partyMode !== 'solo'
-    if (dossier?.config?.partyMode !== 'solo' && Array.isArray(dossier?.npcs)) {
-        const companions = dossier.npcs.filter(n =>
-            n && n.name && isAlliedCompanionRole(n.role || 'companion', { extraAlliedRe: /\b(?:friend|crew|squad)\b/i })
-        );
+    if (dossier?.config?.partyMode !== 'solo') {
+        const companions = Array.isArray(dossier?.party)
+            ? resolveStartingPartyMembers(dossier)
+            : (Array.isArray(dossier?.npcs)
+                ? dossier.npcs.filter(n =>
+                    n && n.name && isAlliedCompanionRole(n.role || 'companion', { extraAlliedRe: /\b(?:friend|crew|squad)\b/i })
+                )
+                : []);
         if (companions.length > 0) {
             nextState.character.positive_tags = nextState.character.positive_tags || [];
             for (const comp of companions) {

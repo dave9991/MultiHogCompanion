@@ -877,4 +877,21 @@ assert.strictEqual(s4Scoped.updatedDossier.theKick.startingLocation, 'Original K
 assert.strictEqual(s4Scoped.updatedDossier.npcs.length, 1, 'CONC-031: character scope must ignore [NPC] and [REMOVE_NPC]');
 assert.strictEqual(s4Scoped.updatedDossier.protagonist.name, 'Hijacked Hero', 'CONC-031: character scope allows [PROTAGONIST]');
 
+// ── 13. CONC-034: FAE Party Mode Dial & Stage 3 Prompt Alignment ─────────────
+console.log('13. Testing CONC-034 FAE partyMode dial & Stage 3 prompt alignment...');
+const faeAdapter = systemRegistry.get('fae');
+assert.strictEqual(faeAdapter.hasDial('partyMode'), true, 'CONC-034: FaeSystemAdapter must expose partyMode dial');
+
+const faeSoloDossier = createEmptyDossier('fae');
+assert.strictEqual(faeSoloDossier.config.partyMode, 'solo', 'CONC-034: FAE empty dossier defaults partyMode to solo');
+const faeSoloPrompt = buildStage3AdventureBuilderPrompt(faeSoloDossier, []);
+assert.ok(faeSoloPrompt.includes('party_mode: solo'), 'CONC-034: FAE Stage 3 [CONFIG] example must show party_mode: solo');
+assert.ok(faeSoloPrompt.includes('Active Party Mode (`solo` — Party Mechanics OFF)'), 'CONC-034: FAE solo Stage 3 prompt must disable [PARTY_MEMBER]');
+
+const faeDuoDossier = createEmptyDossier('fae');
+faeDuoDossier.config.partyMode = 'duo';
+const faeDuoPrompt = buildStage3AdventureBuilderPrompt(faeDuoDossier, []);
+assert.ok(faeDuoPrompt.includes('Active Party Mode (`duo` — Party Mechanics ON)'), 'CONC-034: FAE duo Stage 3 prompt must enable [PARTY_MEMBER]');
+assert.ok(faeDuoPrompt.includes('FAE Zero-Bookkeeping Model'), 'CONC-034: FAE duo Stage 3 prompt must document Zero-Bookkeeping Companion folding');
+
 console.log('--- ALL CONCIERGE STAGE-SCOPED PROMPT & DIRECTIVE TESTS PASSED! ---');

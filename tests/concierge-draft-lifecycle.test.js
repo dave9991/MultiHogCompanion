@@ -187,7 +187,7 @@ console.log('Testing behavioral UI lifecycle, draft storage cleanup, and FAE/Pbt
         assert.strictEqual(getDraftStorageKey('fae'), 'mhc_concierge_draft_fae');
         assert.strictEqual(getDraftStorageKey('dnd5e'), 'mhc_concierge_draft_dnd5e');
 
-        // 3b. FAE deck specialization: Fictional Leverage label & hidden party/relationships dials
+        // 3b. FAE deck specialization: Fictional Leverage label, visible party dial, hidden relationships dial
         resetConciergeState({ showGreeting: false, ruleset: 'fae' });
         const faeDossier = getActiveConciergeDossier();
         faeDossier.npcs.push({
@@ -202,8 +202,12 @@ console.log('Testing behavioral UI lifecycle, draft storage cleanup, and FAE/Pbt
         );
         assert.strictEqual(
             harness.getElement('#mhc_dial_party_btn')?.visible,
-            false,
-            'FAE ruleset must hide #mhc_dial_party_btn'
+            true,
+            'FAE ruleset must show #mhc_dial_party_btn'
+        );
+        assert.ok(
+            harness.$('#mhc_dial_party_btn').text().includes('Party: Solo'),
+            'FAE #mhc_dial_party_btn must default to Solo'
         );
         assert.strictEqual(
             harness.getElement('#mhc_dial_relationships_btn')?.visible,

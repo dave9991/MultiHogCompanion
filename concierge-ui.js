@@ -184,6 +184,8 @@ let activeTurn = null;
 const MAX_PASS_HISTORY = 24;
 /** Ruleset-agnostic calibration dials preserved across ruleset switches & auto-passes. */
 const AGNOSTIC_CONFIG_KEYS = ['playstyle', 'partyMode', 'cyoaEmojis', 'simulationDepth', 'relationships', 'artStyle', 'actionTempo', 'randomEvents'];
+/** Tracks calibration dials explicitly clicked by the player in the current draft. */
+const userTouchedDials = new Set();
 let activeImports = [];
 let isImportCommitPending = false;
 let importStatusText = '';
@@ -449,6 +451,7 @@ export function resetConciergeState({ showGreeting = true, ruleset = null, genre
     } catch (_) {}
 
     activeDossier = createEmptyDossier(adapter.id, genreKey);
+    userTouchedDials.clear();
     loadedCampaignOriginChatId = null;
     loadedCampaignOriginTitle = null;
     chatHistory = [];
@@ -3462,7 +3465,16 @@ export function bindModalEvents() {
                     activeDossier.meta.systemKey = defaultGenre;
                     activeDossier.meta.systemLabel = adapter.getGenre(defaultGenre)?.label || defaultGenre;
 
-                    // Re-initialize ruleset-specific protagonist defaults safely
+                    // Re-initialize ruleset-specific config & protagonist defaults while preserving player-toggled dials
+                    const defaultCfg = adapter.createEmptyConfig(defaultGenre);
+                    const prevCfg = activeDossier.config || {};
+                    const mergedCfg = { ...defaultCfg };
+                    for (const key of userTouchedDials) {
+                        if (prevCfg[key] !== undefined) mergedCfg[key] = prevCfg[key];
+                    }
+                    if (prevCfg.artStyle) mergedCfg.artStyle = prevCfg.artStyle;
+                    activeDossier.config = mergedCfg;
+
                     const emptyProto = adapter.createEmptyProtagonist(defaultGenre);
                     activeDossier.protagonist = Object.assign(emptyProto, {
                         name: activeDossier.protagonist?.name || '',
@@ -3637,6 +3649,7 @@ export function bindModalEvents() {
         const current = activeDossier.config.playstyle || 'cyoa_5';
         const cycle = { 'cyoa_5': 'cyoa_3', 'cyoa_3': 'freeform', 'freeform': 'cyoa_5' };
         activeDossier.config.playstyle = cycle[current] || 'cyoa_5';
+        userTouchedDials.add('playstyle');
         changelog.push(`Toggled playstyle to ${activeDossier.config.playstyle}`);
         updateBlueprintDeck();
         saveDraft();
@@ -3659,6 +3672,7 @@ export function bindModalEvents() {
         activeDossier.config.heroic_tier = nextHeroic;
         activeDossier.config.knobs.heroic_tier = nextHeroic;
         if (activeDossier.knobs) activeDossier.knobs.heroic_tier = nextHeroic;
+        userTouchedDials.add('heroicTier');
 
         if (nextHeroic) {
             const systemKey = activeDossier.meta?.systemKey || 'osr_dungeon';
@@ -3688,6 +3702,7 @@ export function bindModalEvents() {
         activeDossier.config.actionTempo = nextTempo;
         activeDossier.config.knobs.action_tempo = nextTempo;
         if (activeDossier.knobs) activeDossier.knobs.action_tempo = nextTempo;
+        userTouchedDials.add('actionTempo');
 
         changelog.push(`Cycled Action Tempo to ${nextTempo}`);
         updateBlueprintDeck();
@@ -3704,6 +3719,7 @@ export function bindModalEvents() {
             const nextShift = cycle[curShift] ?? 0;
             activeDossier.config.knobs.base_attrition_shift = nextShift;
             if (activeDossier.knobs) activeDossier.knobs.base_attrition_shift = nextShift;
+            userTouchedDials.add('knobs');
             changelog.push(`Toggled Base Attrition Shift to ${nextShift >= 0 ? '+' : ''}${nextShift}`);
             updateBlueprintDeck();
             saveDraft();
@@ -3715,6 +3731,7 @@ export function bindModalEvents() {
         const cycle = { 5: 3, 3: 4, 4: 6, 6: 5 };
         const nextHarm = cycle[current] || 5;
         activeDossier.config.harmMax = nextHarm;
+        userTouchedDials.add('harmMax');
         if (activeDossier.protagonist) {
             activeDossier.protagonist.harm = activeDossier.protagonist.harm || {};
             if (typeof activeDossier.protagonist.harm === 'object') {
@@ -3736,6 +3753,7 @@ export function bindModalEvents() {
             const curFlee = activeDossier.config.knobs.flee_grace_toggle !== false;
             activeDossier.config.knobs.flee_grace_toggle = !curFlee;
             if (activeDossier.knobs) activeDossier.knobs.flee_grace_toggle = !curFlee;
+            userTouchedDials.add('knobs');
             changelog.push(`Toggled Flee Grace to ${!curFlee ? 'ON' : 'OFF'}`);
             updateBlueprintDeck();
             saveDraft();
@@ -3762,6 +3780,7 @@ export function bindModalEvents() {
             statusToken: nextPreset.statusToken,
             cyoaStyle: nextPreset.cyoaStyle,
         };
+        userTouchedDials.add('maxHarmFate');
         changelog.push(`Toggled Max Harm fate to "${nextPreset.label}"`);
         updateBlueprintDeck();
         saveDraft();
@@ -3769,9 +3788,11 @@ export function bindModalEvents() {
 
     $('#mhc_dial_party_btn').on('click', () => {
         activeDossier.config = activeDossier.config || {};
-        const current = activeDossier.config.partyMode || 'squad';
+        const defaultParty = activeDossier?.meta?.ruleset === 'pbta' ? 'squad' : 'solo';
+        const current = activeDossier.config.partyMode || defaultParty;
         const cycle = { 'squad': 'solo', 'solo': 'duo', 'duo': 'squad' };
-        activeDossier.config.partyMode = cycle[current] || 'squad';
+        activeDossier.config.partyMode = cycle[current] || defaultParty;
+        userTouchedDials.add('partyMode');
         changelog.push(`Toggled party mode to ${activeDossier.config.partyMode}`);
         updateBlueprintDeck();
         saveDraft();
@@ -3780,6 +3801,7 @@ export function bindModalEvents() {
     $('#mhc_dial_emojis_btn').on('click', () => {
         activeDossier.config = activeDossier.config || {};
         activeDossier.config.cyoaEmojis = activeDossier.config.cyoaEmojis === false ? true : false;
+        userTouchedDials.add('cyoaEmojis');
         changelog.push(`Toggled choice emojis to ${activeDossier.config.cyoaEmojis ? 'On' : 'Off'}`);
         updateBlueprintDeck();
         saveDraft();
@@ -3788,6 +3810,7 @@ export function bindModalEvents() {
     $('#mhc_dial_random_events_btn').on('click', () => {
         activeDossier.config = activeDossier.config || {};
         activeDossier.config.randomEvents = activeDossier.config.randomEvents === false ? true : false;
+        userTouchedDials.add('randomEvents');
         changelog.push(`Toggled Random Events to ${activeDossier.config.randomEvents ? 'On' : 'Off'}`);
         updateBlueprintDeck();
         saveDraft();
@@ -3798,6 +3821,7 @@ export function bindModalEvents() {
         const current = activeDossier.config.simulationDepth || 'active_fronts';
         const cycle = { 'active_fronts': 'living_world', 'living_world': 'static', 'static': 'active_fronts' };
         activeDossier.config.simulationDepth = cycle[current] || 'active_fronts';
+        userTouchedDials.add('simulationDepth');
         const label = activeDossier.config.simulationDepth === 'static' ? 'Static Solo' : activeDossier.config.simulationDepth === 'living_world' ? 'Living World' : 'Active Fronts';
         changelog.push(`Toggled simulation depth to ${label}`);
         updateBlueprintDeck();
@@ -3807,6 +3831,7 @@ export function bindModalEvents() {
     $('#mhc_dial_relationships_btn').on('click', () => {
         activeDossier.config = activeDossier.config || {};
         activeDossier.config.relationships = activeDossier.config.relationships === false ? true : false;
+        userTouchedDials.add('relationships');
         changelog.push(`Toggled NPC relationships to ${activeDossier.config.relationships ? 'On' : 'Off'}`);
         updateBlueprintDeck();
         saveDraft();

@@ -1415,10 +1415,7 @@ export const CAMPAIGN_TEMPO_MODES = {
 
 /**
  * Resolves the authoritative starting party members for Turn 1 `[PARTY]` initialization.
- * - Returns `[]` when `partyMode === 'solo'`.
- * - When `dossier.party` is explicitly an array, returns its named entries authoritatively
- *   (so `party: []` never accidentally promotes stay-at-home Mentors/Patrons).
- * - Falls back to `isAlliedCompanionRole(n.role)` only for legacy dossiers where `dossier.party` is undefined.
+ * - Returns `[]` when `partyMode === 'solo'` or `dossier.party` is not an array.
  * @param {object} [dossier]
  * @returns {Array<object>}
  */
@@ -1427,8 +1424,7 @@ export function resolveStartingPartyMembers(dossier = {}) {
     if (Array.isArray(dossier?.party)) {
         return dossier.party.filter(m => m && m.name);
     }
-    const npcs = Array.isArray(dossier?.npcs) ? dossier.npcs : [];
-    return npcs.filter(n => n && n.name && isAlliedCompanionRole(n.role));
+    return [];
 }
 
 /**

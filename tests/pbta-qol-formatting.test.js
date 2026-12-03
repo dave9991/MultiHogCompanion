@@ -101,7 +101,7 @@ console.log('✓ Multi-clause moves, equipment fallback, and condition sanitizat
 const squadDossier = {
     ...soloDossier,
     config: { harmMax: 5, pacingXp: 5, partyMode: 'squad' },
-    npcs: [
+    party: [
         {
             name: 'Rachael',
             role: 'Companion',
@@ -125,7 +125,7 @@ console.log('✓ formatInitialPbtaMemo correctly formats squad companions with 5
 const charlenDossier = {
     ...soloDossier,
     config: { harmMax: 5, pacingXp: 5, partyMode: 'squad' },
-    npcs: [
+    party: [
         {
             name: 'Charlen',
             role: 'Companion (Party)',

@@ -105,34 +105,20 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
     }
 
     postProcessEmptyDossier(dossier) {
-        const genre = this.getGenre(dossier.meta?.systemKey);
-        const isHeroicDefault = Boolean(genre.knobs?.heroic_tier ?? (dossier.meta?.systemKey === 'osr_dungeon'));
-        const defaultHeroicDomain = isHeroicDefault ? (genre.defaultHeroicDomain || '') : '';
         dossier.pools = dossier.protagonist.pools;
         dossier.knobs = dossier.config.knobs;
-        dossier.character = {
-            name: '',
-            archetype: genre.archetypes?.[0] || '',
-            heroic_domain: isHeroicDefault ? (defaultHeroicDomain || null) : null,
-            positive_tags: dossier.protagonist.positiveTags,
-            negative_tags: dossier.protagonist.negativeTags,
-            scenes_completed: 0,
-            scenes_target: 4,
-        };
     }
 
     normalizeProtagonist(protagonist, genreKey, dossier) {
         const genre = resolveEffectiveFaeGenre(genreKey, { dossier });
         const isHeroic = Boolean(
             dossier?.config?.heroicTier ??
-            dossier?.config?.heroic_tier ??
             dossier?.heroicTier ??
-            dossier?.heroic_tier ??
             dossier?.config?.knobs?.heroic_tier ??
             (genre.knobs?.heroic_tier ?? false)
         );
 
-        let heroicDomain = protagonist.heroicDomain ?? protagonist.heroic_domain ?? dossier?.character?.heroic_domain;
+        let heroicDomain = protagonist.heroicDomain ?? protagonist.heroic_domain;
         if (heroicDomain === undefined || heroicDomain === null) {
             heroicDomain = isHeroic ? (genre.defaultHeroicDomain || null) : null;
         } else if (!isHeroic) {
@@ -167,19 +153,9 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
             dossier.config.knobs = { ...genre.knobs, ...(dossier.config.knobs || {}) };
             dossier.config.pacingScenes = dossier.config.pacingScenes || 4;
             dossier.config.heroicTier = isHeroic;
-            dossier.config.heroic_tier = isHeroic;
             dossier.config.knobs.heroic_tier = isHeroic;
             dossier.pools = protagonist.pools;
             dossier.knobs = dossier.config.knobs;
-            dossier.character = {
-                name: protagonist.name || 'Protagonist',
-                archetype: protagonist.playbook || protagonist.archetype || genre.archetypes?.[0] || 'Wanderer',
-                heroic_domain: isHeroic ? (heroicDomain || null) : null,
-                positive_tags: protagonist.positiveTags,
-                negative_tags: protagonist.negativeTags,
-                scenes_completed: dossier.character?.scenes_completed || 0,
-                scenes_target: dossier.config.pacingScenes || 4,
-            };
         }
     }
 
@@ -411,8 +387,8 @@ export class FaeSystemAdapter extends ConciergeSystemAdapter {
     renderDeckStats(elements, protagonist, dossier, { isUntouchedAndUnestablished = false, escapeHtml = (s) => s } = {}) {
         const { vitalsEl, statsEl, movesEl, heroicEl } = elements || {};
 
-        const heroicDomain = protagonist?.heroicDomain || protagonist?.heroic_domain || dossier?.character?.heroic_domain;
-        const isHeroicTier = Boolean(dossier?.config?.heroicTier || dossier?.config?.heroic_tier || dossier?.config?.knobs?.heroic_tier);
+        const heroicDomain = protagonist?.heroicDomain || protagonist?.heroic_domain || null;
+        const isHeroicTier = Boolean(dossier?.config?.heroicTier || dossier?.config?.knobs?.heroic_tier);
         if (heroicEl) {
             if (isHeroicTier || heroicDomain) {
                 if (typeof heroicEl.find === 'function') {

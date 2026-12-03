@@ -1163,7 +1163,7 @@ export function mergeDossierIntoLiveFaeMemo(liveMemo, dossier, charName = null) 
     );
     nextState.knobs.heroic_tier = isHeroic;
 
-    const resolvedDomain = p.heroicDomain || p.heroic_domain || dossier?.character?.heroic_domain || null;
+    const resolvedDomain = p.heroicDomain || p.heroic_domain || null;
     if (resolvedDomain) {
         nextState.character.heroic_domain = resolvedDomain;
     } else if (!isHeroic) {

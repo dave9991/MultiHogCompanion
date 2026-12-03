@@ -229,8 +229,8 @@ test('Progression Codex: Mathematical boundary hardening handles un-normalized C
     assert.ok(updatedDossier.protagonist.hp.max >= 1, 'HP is strictly >= 1');
 });
 
-test('Progression Codex: LVL-007 honors customGenreSpec, Turn-0 dossier.character, blueprintMatchesClass & custom pacing', () => {
-    // 1. PbtA customGenreSpec + custom pacingXp + dossier.character
+test('Progression Codex: LVL-007 honors customGenreSpec, dossier.protagonist, blueprintMatchesClass & custom pacing', () => {
+    // 1. PbtA customGenreSpec + custom pacingXp + dossier.protagonist
     const customPbta = createEmptyDossier('pbta');
     customPbta.meta.genre = 'custom';
     customPbta.meta.systemKey = 'custom';
@@ -240,8 +240,7 @@ test('Progression Codex: LVL-007 honors customGenreSpec, Turn-0 dossier.characte
         moves: ['Siphon Aether (+Wyrd) — channel spectral energy'],
     };
     customPbta.config.pacingXp = 6;
-    customPbta.protagonist = {};
-    customPbta.character = {
+    customPbta.protagonist = {
         name: 'Isolde',
         playbook: 'The Hollowed',
         armor: 2,
@@ -260,7 +259,7 @@ test('Progression Codex: LVL-007 honors customGenreSpec, Turn-0 dossier.characte
     assert.ok(pbtaHtml.includes('Blood: <strong>+2</strong>') && pbtaHtml.includes('Wyrd: <strong>+2</strong>'), 'LVL-007: renders customGenreSpec stats');
     assert.ok(pbtaHtml.includes('Siphon Aether'), 'LVL-007: renders customGenreSpec fallback moves');
 
-    // 2. FAE customGenreSpec + Turn-0 dossier.character + custom scenesTarget
+    // 2. FAE customGenreSpec + dossier.protagonist + custom scenesTarget
     const customFae = createEmptyDossier('fae');
     customFae.meta.genre = 'custom';
     customFae.meta.systemKey = 'custom';
@@ -273,14 +272,13 @@ test('Progression Codex: LVL-007 honors customGenreSpec, Turn-0 dossier.characte
         defaultPositiveTags: ['Brass Automaton [mechanical minions]'],
     };
     customFae.config.scenesTarget = 5;
-    customFae.protagonist = {};
-    customFae.character = {
+    customFae.protagonist = {
         name: 'Cornelius',
         archetype: 'Artificer',
-        scenes_target: 5,
-        heroic_domain: 'Alchemist [transmutation & wards]',
-        positive_tags: ['Brass Automaton [mechanical minions]'],
-        negative_tags: ['Burned Finger'],
+        scenesTarget: 5,
+        heroicDomain: 'Alchemist [transmutation & wards]',
+        positiveTags: ['Brass Automaton [mechanical minions]'],
+        negativeTags: ['Burned Finger'],
     };
 
     const faeEl = createMockElement();
@@ -289,7 +287,7 @@ test('Progression Codex: LVL-007 honors customGenreSpec, Turn-0 dossier.characte
     assert.ok(faeHtml.includes('Artificer'));
     assert.ok(faeHtml.includes('5 Scenes / Milestone'), 'LVL-007: displays custom scenesTarget');
     assert.ok(faeHtml.includes('Vitality') && faeHtml.includes('8/8'), 'LVL-007: renders customGenreSpec pools');
-    assert.ok(faeHtml.includes('Alchemist [transmutation &amp; wards]'), 'LVL-007: renders dossier.character.heroic_domain');
+    assert.ok(faeHtml.includes('Alchemist [transmutation &amp; wards]'), 'LVL-007: renders dossier.protagonist.heroicDomain');
     assert.ok(faeHtml.includes('(-) Burned Finger'), 'LVL-007: renders negative tags/scars');
 
     // 3. D&D 5e blueprintMatchesClass preserves customized compatible blueprint

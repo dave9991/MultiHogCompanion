@@ -69,18 +69,15 @@ export function renderProgressionArchitect(container, { dossier, ruleset = null,
 }
 
 /**
- * Resolves active character block fields across modern `dossier.protagonist`
- * and Turn-0 `dossier.character` structures.
+ * Resolves active protagonist character block fields from `dossier.protagonist`.
  *
  * @param {object} dossier
- * @returns {{ primary: object, legacyChar: object|null }}
+ * @returns {{ primary: object }}
  */
 function resolveCharacterState(dossier) {
     const prot = (dossier?.protagonist && Object.keys(dossier.protagonist).length > 0) ? dossier.protagonist : null;
-    const legacyChar = (dossier?.character && Object.keys(dossier.character).length > 0) ? dossier.character : null;
     return {
-        primary: prot || legacyChar || {},
-        legacyChar,
+        primary: prot || {},
     };
 }
 
@@ -274,28 +271,24 @@ function renderDndProgression($container, dossier, onUpdate) {
  * Renders PbtA Playbook Moves & Advance Matrix view.
  */
 function renderPbtaProgression($container, dossier, _onUpdate) {
-    const { primary: p, legacyChar } = resolveCharacterState(dossier);
-    const playbook = p.playbook || legacyChar?.playbook || p.class || 'Wanderer';
+    const { primary: p } = resolveCharacterState(dossier);
+    const playbook = p.playbook || p.class || 'Wanderer';
     const genreKey = resolvePbtaGenreKey(dossier);
     const genreObj = resolveEffectivePbtaGenre(genreKey, dossier);
 
-    const harmCur = Number(p.harm?.current ?? legacyChar?.harm?.current ?? 0);
-    const harmMax = Number(p.harm?.max || legacyChar?.harm?.max || dossier?.config?.harmMax) || 5;
-    const armor = Number(p.harm?.armor ?? p.armor ?? legacyChar?.harm?.armor ?? legacyChar?.armor ?? 0);
+    const harmCur = Number(p.harm?.current ?? 0);
+    const harmMax = Number(p.harm?.max || dossier?.config?.harmMax) || 5;
+    const armor = Number(p.harm?.armor ?? p.armor ?? 0);
     const pacingXp = Number(dossier?.config?.pacingXp) > 0 ? Number(dossier.config.pacingXp) : 5;
 
     const rawMoves = (Array.isArray(p.moves) && p.moves.length > 0)
         ? p.moves
         : ((Array.isArray(p.startingMoves) && p.startingMoves.length > 0)
             ? p.startingMoves
-            : ((Array.isArray(legacyChar?.moves) && legacyChar.moves.length > 0)
-                ? legacyChar.moves
-                : ((Array.isArray(legacyChar?.startingMoves) && legacyChar.startingMoves.length > 0)
-                    ? legacyChar.startingMoves
-                    : (genreObj.moves || []).map(m => formatMoveAsPill(m)))));
+            : (genreObj.moves || []).map(m => formatMoveAsPill(m)));
     const moves = deduplicateFeatures(rawMoves);
 
-    const stats = getCanonicalPbtaStats(p.stats || legacyChar?.stats, genreKey, dossier);
+    const stats = getCanonicalPbtaStats(p.stats, genreKey, dossier);
     const statsHtml = Object.entries(stats).map(([k, v]) => {
         const num = Number(v) || 0;
         const disp = num >= 0 ? `+${num}` : String(num);
@@ -359,8 +352,8 @@ function renderPbtaProgression($container, dossier, _onUpdate) {
  * Renders FAE Resource Pools, Positive Tags & Milestone Desk view.
  */
 function renderFaeProgression($container, dossier, _onUpdate) {
-    const { primary: p, legacyChar } = resolveCharacterState(dossier);
-    const archetype = p.archetype || legacyChar?.archetype || p.playbook || 'Survivor';
+    const { primary: p } = resolveCharacterState(dossier);
+    const archetype = p.archetype || p.playbook || 'Survivor';
     const genreKey = resolveFaeGenreKey(dossier);
     const genreObj = resolveEffectiveFaeGenre(genreKey, dossier);
 
@@ -368,41 +361,29 @@ function renderFaeProgression($container, dossier, _onUpdate) {
     const hasCustomSpecPools = hasEntries(dossier?.meta?.customGenreSpec?.pools);
     const pools = hasEntries(p.pools)
         ? p.pools
-        : (hasEntries(legacyChar?.pools)
-            ? legacyChar.pools
-            : (hasCustomSpecPools
-                ? genreObj.pools
-                : (hasEntries(dossier?.pools)
-                    ? dossier.pools
-                    : (normalizeCustomFaePools(dossier?.config?.pools, genreObj.pools) || genreObj.pools || {}))));
+        : (hasCustomSpecPools
+            ? genreObj.pools
+            : (hasEntries(dossier?.pools)
+                ? dossier.pools
+                : (normalizeCustomFaePools(dossier?.config?.pools, genreObj.pools) || genreObj.pools || {})));
 
     const rawPosTags = (Array.isArray(p.positiveTags) && p.positiveTags.length > 0)
         ? p.positiveTags
         : ((Array.isArray(p.positive_tags) && p.positive_tags.length > 0)
             ? p.positive_tags
-            : ((Array.isArray(legacyChar?.positive_tags) && legacyChar.positive_tags.length > 0)
-                ? legacyChar.positive_tags
-                : ((Array.isArray(legacyChar?.positiveTags) && legacyChar.positiveTags.length > 0)
-                    ? legacyChar.positiveTags
-                    : (genreObj.defaultPositiveTags || []))));
+            : (genreObj.defaultPositiveTags || []));
 
     const rawNegTags = (Array.isArray(p.negativeTags) && p.negativeTags.length > 0)
         ? p.negativeTags
-        : ((Array.isArray(p.negative_tags) && p.negative_tags.length > 0)
-            ? p.negative_tags
-            : ((Array.isArray(legacyChar?.negative_tags) && legacyChar.negative_tags.length > 0)
-                ? legacyChar.negative_tags
-                : (Array.isArray(legacyChar?.negativeTags) ? legacyChar.negativeTags : [])));
+        : (Array.isArray(p.negative_tags) ? p.negative_tags : []);
 
     const heroic = p.heroicDomain
         || p.heroic_domain
-        || legacyChar?.heroic_domain
-        || legacyChar?.heroicDomain
         || dossier?.config?.heroicDomain
         || '';
 
     const scenesTarget = Number(dossier?.config?.scenesTarget || dossier?.config?.scenes_target || dossier?.config?.pacingScenes)
-        || Number(p.scenesTarget || p.scenes_target || legacyChar?.scenes_target || legacyChar?.scenesTarget)
+        || Number(p.scenesTarget || p.scenes_target)
         || 4;
 
     const poolsHtml = Object.entries(pools).map(([k, pool]) => `

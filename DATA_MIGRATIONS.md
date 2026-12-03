@@ -46,7 +46,7 @@
 | **MIG-05** | **Live Memo Character Header Sanitizer** | `character-creator-sanitizer.js`<br>• `sanitizeCharacterHeaderInMemo`<br>• `stripMarkdownNameArtifacts` | `[*_\`~]`, `<[^>]+>`, repeated parentheticals `(\s*\((.*?)\))\s*\(\2\)`, and pool debuff `\(\(BAR...\)\)` | Clean unformatted name without duplicate tags | LLMs frequently wrap names in markdown (`**Name**`) or append duplicate archetypes, breaking upstream MultiHog header regexes. | **Permanent**. Necessary defense against LLM markdown variance. |
 | **MIG-06** | **Outgoing Macro AST Sanitizer** | `character-creator-sanitizer.js`<br>• `sanitizeInstructionMacroLiterals`<br>• `ADR-MP-07` (`generateRaw`) | `\{\{user\}\}`, `\{\{char\}\}`, `<USER>`, `</USER>` | Safe escaped / stripped text | Upstream templates pass unescaped macro tokens to `generateRaw`, causing SillyTavern's macro parser to throw fatal syntax errors. | Keep active until upstream escapes prompt strings before `generateRaw`. |
 | **MIG-07** | **Stock D&D Settings Pollution Scrubber** | `pbta-ruleset-persistence.js`<br>• `cleanseStockDndSettings`<br>`index.js`<br>• Chat changed coordinator | In-memory `settings.stockPrompts`, `modules`, `blockOrder` | Restored D&D 5e factory defaults or cleansed custom blocks | Upstream shares a single global settings object; switching between PbtA and 5e chats contaminates standard 5e prompts. | Keep active until upstream scopes settings by chat or campaign. |
-| **MIG-08** | **Ruleset System Label Prefix Normalization** | `pbta-ruleset-persistence.js`<br>• `reconcileCustomRuleset` | `/^FAE:\s*/i`, `/^PbtA:\s*/i` | `""` | Legacy presets prepended `PbtA:` or `FAE:` to `systemLabel`, creating redundant labels (`FAE: FAE: Cyberpunk`). | Keep active for backward compatibility with legacy custom presets. |
+| **MIG-08** | **Ruleset System Label Prefix Normalization [RETIRED]** | `pbta-ruleset-persistence.js`<br>• `formatRulesetBadge` | `/^FAE:\s*/i`, `/^PbtA:\s*/i` | `""` | Legacy presets prepended `PbtA:` or `FAE:` to `systemLabel`, creating redundant labels (`FAE: FAE: Cyberpunk`). | ⚪ **RETIRED** in Phase 3 cleanup. Modern cartridges store clean unprefixed `systemLabel` values. |
 | **MIG-09** | **MultiHog HUD Syntax Pill Adapter** | `pbta-ruleset.js`<br>• Move, gear, bond formatting | `/\(/g` and `/\)/g` inside stat/move details | `[` and `]` | Upstream MultiHog HUD parser treats `(...)` as hover tooltip triggers; parens in descriptions break pill layout or truncate text. | Keep active until upstream HUD supports nested parentheses. |
 | **MIG-10** | **CYOA Prompt & Choice Block Normalizer** | `cyoa-generator.js`<br>• `generateCYOAChoices`<br>`cyoa-safety-net.js`<br>• Choice block repair | Code fences (```` ``` ````), `<button>`, `[button]`, `<choices>` spacing `([^\r\n])\n([ \t]*<choices\b)` | Stripped wrapper tags and double-spaced `<choices>` blocks | LLMs wrap choices in code blocks; ST markdown crashes or collapses footers when `<choices>` is not separated by a blank line. | **Permanent**. Core CYOA parsing and UI render guard. |
 | **MIG-11** | **Relationship Milestone Core Echo Cleanser** | `relationship-narrative-sync.js`<br>• `sanitizeCoreFieldUpdate` | `/^(?:\*{1,3}\|_{1,3})?\s*(?:Personality\|Habits...)\s*[:\-—–]?\s*/i` | `""` | LLMs repeat the field header inside JSON milestone responses, causing self-compounding headers like `Personality: Personality: ...`. | **Permanent**. Defense against LLM key echoing. |
@@ -153,14 +153,14 @@
 * **Safe to Remove When:**
   When upstream MultiHog scopes settings and stock prompts per chat partition.
 
-#### MIG-08: Ruleset System Label Prefix Normalization
-* **Files & Functions:**
-  * `pbta-ruleset-persistence.js` (lines 443, 469, 471)
-* **Target Pattern:** `dossier.meta.systemLabel.replace(/^FAE:\s*/i, '').trim()` and `replace(/^PbtA:\s*/i, '').trim()`
-* **Why It Exists:**
-  Older cartridges and early draft templates prepended `PbtA:` or `FAE:` directly to the `systemLabel` field (e.g. `PbtA: Fantasy Adventure`). When rendered in the ruleset badge or settings dropdown, this caused doubled prefixes like `PbtA: PbtA: Fantasy Adventure`.
-* **Safe to Remove When:**
-  Safe to keep as a cheap guard, or migrate existing custom cartridge JSON files.
+#### MIG-08: Ruleset System Label Prefix Normalization [RETIRED]
+* **Status:** ⚪ **RETIRED** (Phase 3 cleanup)
+* **Historical Location:** `pbta-ruleset-persistence.js` -> `formatRulesetBadge`
+* **Target Pattern:** `systemLabel.replace(/^FAE:\s*/i, '').trim()` and `replace(/^PbtA:\s*/i, '').trim()`
+* **Why It Existed:**
+  Older cartridges and early draft templates prepended `PbtA:` or `FAE:` directly to the `systemLabel` field (e.g. `PbtA: Fantasy Adventure`).
+* **Retirement Rationale:**
+  Modern genre presets and `CompanionActiveCartridge` records store unprefixed `systemLabel` strings natively. Removed in Phase 3.
 
 #### MIG-09: MultiHog HUD Syntax Pill Adapter
 * **Files & Functions:**
@@ -273,3 +273,36 @@ If you are willing to clear your current `localStorage` Session Zero draft:
      * Remove the legacy `STORAGE_DRAFT_KEY` (`mhc_pbta_concierge_draft`) fallback check from `loadValidatedDraft()`, `saveConciergeDraft()`, and `clearConciergeDraft()`.
 3. **Result:**
    * Completely eliminates legacy compatibility shims, reducing code complexity and removing ~40 lines of backward-compatibility debt.
+
+---
+
+## Section 4: Phase 3 Cleanup & Manual Migration Notes
+
+The following legacy compatibility shims and one-off scrubbers were retired in Phase 3:
+1. **`reconcileFaePoolsFromLiveMemo` (`concierge-ui.js`)**: Retired (Option B) — root causes in `applyRulesetArchitectResult` and `createInitialFaeState` prevent phantom pools on new FAE launches. If an older pre-`4c17182` FAE campaign still shows an orphaned 4th `Body` pool, remove the stale line directly in the Tracker Memo editor or re-launch the campaign.
+2. **`part.campaignDossier` (`pbta-ruleset-persistence.js`, `level-up-runner.js`, `concierge-ui.js`)**: Retired the redundant 4th partition slot; canonical dossiers live under `companionDossier` (with `faeCampaignDossier` / `pbtaCampaignDossier` synchronized for ruleset detection).
+3. **FAE `dossier.character` Dual-Write & `legacyChar` Ladders (`concierge-system-fae.js`, `level-up-runner.js`, `progression-architect-ui.js`, `concierge-markdown-codec.js`, `concierge-runner.js`, `cyoa-generator.js`, `fae-state-sync.js`)**: Standardized on `dossier.protagonist` and `dossier.config.heroicTier` (`dossier.config.knobs.heroic_tier`).
+4. **`resolveStartingPartyMembers` undefined-`dossier.party` fallback (`pbta-ruleset.js`)** & **`legacyMatch` (`level-up-runner.js`)**: Standardized on explicit `dossier.party` arrays and canonical `Total: X / Y XP (Level Z)` format.
+5. **`Campaign_PbtA` World Info fallback & pre-flag `isConciergeCreatedDossier` heuristic (`concierge-ui.js`)**: Living World Concierge now strictly requires `dossier.meta.conciergeCreated === true`.
+
+### Manual Fix for Pre-Flag Legacy Concierge Chats
+If you open an older campaign created before `meta.conciergeCreated` was stamped and Living World Concierge does not detect it, open that chat and run this snippet in the browser DevTools console:
+
+```javascript
+(() => {
+  const ctx = SillyTavern.getContext();
+  const id = ctx.getCurrentChatId().replace(/\.jsonl$/i, '');
+  const rpg = ctx.extensionSettings.rpg_tracker;
+  const part = rpg?.chatStates?.[id] || rpg?.chatStates?.[`${id}.jsonl`];
+  const cart = ctx.chatMetadata?.mhcActiveCartridge;
+  for (const d of [part?.companionDossier, part?.faeCampaignDossier, part?.pbtaCampaignDossier, cart?.dossier]) {
+    if (d && typeof d === 'object') {
+      d.meta = d.meta || {};
+      d.meta.conciergeCreated = true;
+    }
+  }
+  ctx.saveSettingsDebounced?.();
+  ctx.saveMetadataDebounced?.();
+  console.log('Stamped conciergeCreated = true for:', id);
+})();
+```

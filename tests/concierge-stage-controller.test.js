@@ -413,7 +413,7 @@ globalThis.SillyTavern = {
                         companionDossier: stubDossier,
                     },
                     chat_concierge_100: {
-                        campaignDossier: conciergeDossier,
+                        companionDossier: conciergeDossier,
                     },
                 },
             },
@@ -489,7 +489,7 @@ globalThis.SillyTavern.getContext = () => ({
         rpg_tracker: {
             chatStates: {
                 chat_concierge_100: {
-                    campaignDossier: conciergeDossier,
+                    companionDossier: conciergeDossier,
                 },
             },
         },
@@ -717,7 +717,7 @@ globalThis.SillyTavern.getContext = () => ({
         rpg_tracker: {
             chatStates: {
                 chat_concierge_100: {
-                    campaignDossier: conciergeDossier,
+                    companionDossier: conciergeDossier,
                 },
             },
         },

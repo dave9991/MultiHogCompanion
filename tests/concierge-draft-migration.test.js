@@ -291,14 +291,12 @@ test('6. setPartitionDossier detects D&D 5e stubs and systemKey without meta.rul
     const partSysKey = {};
     setPartitionDossier(partSysKey, sysKeyDndDossier);
     assert.equal(partSysKey.companionDossier, sysKeyDndDossier);
-    assert.equal(partSysKey.campaignDossier, sysKeyDndDossier);
     assert.equal(partSysKey.pbtaCampaignDossier, undefined);
     assert.equal(partSysKey.faeCampaignDossier, undefined);
 
     const partStub = {};
     setPartitionDossier(partStub, stubDndDossier);
     assert.equal(partStub.companionDossier, stubDndDossier);
-    assert.equal(partStub.campaignDossier, stubDndDossier);
     assert.equal(partStub.pbtaCampaignDossier, undefined);
     assert.equal(partStub.faeCampaignDossier, undefined);
 });

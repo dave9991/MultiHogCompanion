@@ -108,6 +108,7 @@ const mockRpgSettings = {
                     systemKey: 'noir',
                     systemLabel: 'City of Mist',
                     premise: 'Hardboiled detective mystery.',
+                    conciergeCreated: true,
                 },
                 protagonist: {
                     name: 'Sam Spayd',
@@ -124,6 +125,7 @@ const mockRpgSettings = {
                     systemKey: 'fantasy',
                     systemLabel: 'Dungeon World',
                     premise: 'Deep dungeon crawling.',
+                    conciergeCreated: true,
                 },
                 protagonist: {
                     name: 'Valerius',

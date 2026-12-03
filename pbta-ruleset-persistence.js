@@ -71,13 +71,12 @@ export function getPartitionDossier(part) {
     return part.companionDossier
         || part.faeCampaignDossier
         || part.pbtaCampaignDossier
-        || part.campaignDossier
         || null;
 }
 
 /**
  * Writes a campaign dossier into a chatStates partition under canonical `companionDossier`
- * (and `campaignDossier`) while keeping ruleset-specific keys (`faeCampaignDossier` /
+ * while keeping ruleset-specific keys (`faeCampaignDossier` /
  * `pbtaCampaignDossier`) synchronized for FAE and PbtA without polluting them for D&D 5e.
  *
  * @param {object|null|undefined} part
@@ -87,7 +86,6 @@ export function getPartitionDossier(part) {
 export function setPartitionDossier(part, dossier, rulesetHint = null) {
     if (!part || typeof part !== 'object' || !dossier || typeof dossier !== 'object') return;
     part.companionDossier = dossier;
-    part.campaignDossier = dossier;
     const inferredRuleset = dossier?.meta?.ruleset
         || (dossier?.meta?.systemKey === 'dnd5e' ? 'dnd5e' : '')
         || (dossier?.meta?.isStub && !dossier?.protagonist?.isPbta && !dossier?.protagonist?.isFae ? 'dnd5e' : '');
@@ -432,12 +430,12 @@ export function formatRulesetBadge(chatId = null, rpgSettings = null, lastGenre 
 
         let displayLabel = 'Cosmic Horror';
         if (activeCart?.systemLabel) {
-            displayLabel = activeCart.systemLabel.replace(/^FAE:\s*/i, '').trim();
+            displayLabel = activeCart.systemLabel.trim();
         } else if (dossier?.meta?.systemLabel) {
-            displayLabel = dossier.meta.systemLabel.replace(/^FAE:\s*/i, '').trim();
+            displayLabel = dossier.meta.systemLabel.trim();
         } else if (genreObj) {
             const base = genreObj.label.split('(')[0].trim();
-            displayLabel = base.replace(/^[^\w\s]+\s*/, '').replace(/^FAE:\s*/i, '').trim() || genreObj.label;
+            displayLabel = base.replace(/^[^\w\s]+\s*/, '').trim() || genreObj.label;
         }
 
         return {
@@ -460,9 +458,9 @@ export function formatRulesetBadge(chatId = null, rpgSettings = null, lastGenre 
 
         let displayLabel = 'PbtA';
         if (activeCart?.systemLabel) {
-            displayLabel = activeCart.systemLabel.replace(/^PbtA:\s*/i, '').trim();
+            displayLabel = activeCart.systemLabel.trim();
         } else if (dossier?.meta?.systemLabel) {
-            displayLabel = dossier.meta.systemLabel.replace(/^PbtA:\s*/i, '').trim();
+            displayLabel = dossier.meta.systemLabel.trim();
         } else if (genreObj) {
             const m = genreObj.label.match(/\(([^)]+)\)/);
             displayLabel = m ? m[1].split('/')[0].trim() : genreObj.label.replace(/^[^\w\s]+\s*/, '').trim();

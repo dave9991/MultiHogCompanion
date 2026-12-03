@@ -108,7 +108,6 @@ import {
     findNextAdventureVersionName,
 } from './adventure-chat.js';
 import { FAE_GENRES, resolveEffectiveFaeGenre } from './fae-ruleset.js';
-import { parseFaeStateFromMemo } from './fae-state-sync.js';
 import { buildNameRagSeedsForConcierge, resolveDossierNamePlaceholders, parseResolvedNameToken } from './namerag-hooks.js';
 import {
     getCompanionActiveCartridge,
@@ -2498,51 +2497,7 @@ async function handleFilesSelected(files) {
 export function isConciergeCreatedDossier(dossier) {
     if (!dossier || typeof dossier !== 'object') return false;
     if (dossier.meta?.isStub === true || dossier.meta?.autoScaffolded === true) return false;
-    if (dossier.meta?.conciergeCreated === true) return true;
-    if (isDossierEmptyOrUntouched(dossier)) return false;
-    // For legacy Concierge dossiers created prior to the conciergeCreated flag:
-    // Must have genuine Session Zero world/adventure structure (not just a protagonist + progressionBlueprint stub)
-    const hasWorldOrAdventure = Boolean(
-        (dossier.meta?.premise && dossier.meta.premise.trim()) ||
-        (dossier.theKick?.startingLocation && dossier.theKick.startingLocation.trim()) ||
-        (dossier.theKick?.incitingIncident && dossier.theKick.incitingIncident.trim()) ||
-        (Array.isArray(dossier.npcs) && dossier.npcs.length > 0) ||
-        (Array.isArray(dossier.maps) && dossier.maps.length > 0) ||
-        (Array.isArray(dossier.monsters) && dossier.monsters.length > 0) ||
-        (Array.isArray(dossier.factions) && dossier.factions.length > 0) ||
-        (Array.isArray(dossier.worldRules?.axioms) && dossier.worldRules.axioms.length > 0) ||
-        (dossier.world?.overview && dossier.world.overview.trim())
-    );
-    return hasWorldOrAdventure;
-}
-
-/**
- * Reconciles a loaded FAE campaign dossier's protagonist pools against the live
- * `[CHARACTER]` state memo so stale/extra pools (e.g. an orphaned 4th `Body` pool)
- * never appear in the Living World Concierge Blueprint.
- */
-function reconcileFaePoolsFromLiveMemo(dossier, rpgSettings, candidateIds = []) {
-    if (!dossier || dossier.meta?.ruleset !== 'fae') return dossier;
-    let liveMemo = '';
-    for (const cid of candidateIds) {
-        const partMemo = rpgSettings?.chatStates?.[cid]?.currentMemo;
-        if (typeof partMemo === 'string' && /\[CHARACTER\]/i.test(partMemo)) {
-            liveMemo = partMemo;
-            break;
-        }
-    }
-    if (!liveMemo && typeof rpgSettings?.currentMemo === 'string' && /\[CHARACTER\]/i.test(rpgSettings.currentMemo)) {
-        liveMemo = rpgSettings.currentMemo;
-    }
-    if (!liveMemo) return dossier;
-
-    const liveFae = parseFaeStateFromMemo(liveMemo, dossier.meta?.systemKey || 'cosmic_horror');
-    if (liveFae?.pools && Object.keys(liveFae.pools).length > 0) {
-        dossier.protagonist = dossier.protagonist || {};
-        dossier.protagonist.pools = liveFae.pools;
-        dossier.pools = liveFae.pools;
-    }
-    return dossier;
+    return dossier.meta?.conciergeCreated === true;
 }
 
 /**
@@ -2564,7 +2519,7 @@ export async function loadActiveCampaignDossier(targetChatId = null) {
     // 1. Primary Source: Check explicit CompanionActiveCartridge record (persisted in line 1 of chat .jsonl)
     const activeCart = getCompanionActiveCartridge(currentChatId, rpgSettings);
     if (activeCart?.dossier && isConciergeCreatedDossier(activeCart.dossier)) {
-        return reconcileFaePoolsFromLiveMemo(healAndNormalizeDossier(activeCart.dossier), rpgSettings, candidateIds);
+        return healAndNormalizeDossier(activeCart.dossier);
     }
 
     // 2. Check candidate chatStates partitions in memory
@@ -2577,11 +2532,11 @@ export async function loadActiveCampaignDossier(targetChatId = null) {
             if (!part) continue;
             const canonical = getPartitionDossier(part);
             if (canonical && isConciergeCreatedDossier(canonical)) {
-                return reconcileFaePoolsFromLiveMemo(healAndNormalizeDossier(canonical), rpgSettings, candidateIds);
+                return healAndNormalizeDossier(canonical);
             }
-            for (const key of ['pbtaCampaignDossier', 'faeCampaignDossier', 'campaignDossier', 'companionDossier']) {
+            for (const key of ['pbtaCampaignDossier', 'faeCampaignDossier', 'companionDossier']) {
                 if (part[key] && part[key] !== canonical && isConciergeCreatedDossier(part[key])) {
-                    return reconcileFaePoolsFromLiveMemo(healAndNormalizeDossier(part[key]), rpgSettings, candidateIds);
+                    return healAndNormalizeDossier(part[key]);
                 }
             }
         }
@@ -2592,7 +2547,6 @@ export async function loadActiveCampaignDossier(targetChatId = null) {
     const bookCandidates = [
         ctx?.chatMetadata?.world_info,
         cleanId ? `Campaign_${cleanId}` : null,
-        (!cleanId && !ctx?.chatMetadata?.world_info) ? 'Campaign_PbtA' : null,
     ].filter(Boolean);
 
     for (const book of bookCandidates) {
@@ -2606,7 +2560,7 @@ export async function loadActiveCampaignDossier(targetChatId = null) {
                     entry?.content?.includes('CAMPAIGN DOSSIER')) {
                     const parsed = parseMarkdownToDossier(entry.content);
                     if (parsed && isConciergeCreatedDossier(parsed)) {
-                        return reconcileFaePoolsFromLiveMemo(parsed, rpgSettings, candidateIds);
+                        return parsed;
                     }
                 }
             }

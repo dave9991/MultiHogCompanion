@@ -294,7 +294,7 @@ export function resolvePbtaGenreKey(dossier) {
         );
         if (byLabel) return byLabel.id;
     }
-    const rawStats = dossier?.protagonist?.stats || dossier?.character?.stats || dossier?.stats || {};
+    const rawStats = dossier?.protagonist?.stats || dossier?.stats || {};
     const statKeysLower = new Set(Object.keys(rawStats).map(k => k.toLowerCase()));
     if (statKeysLower.size > 0) {
         let bestGenre = null;
@@ -388,7 +388,7 @@ function expandGenreMoveTemplate(rawTemplate, charStatNames = []) {
 export function buildPbtaAdvanceOptions(dossier, proposal = null) {
     const char = (dossier?.protagonist && Object.keys(dossier.protagonist).length > 0)
         ? dossier.protagonist
-        : (dossier?.character || {});
+        : {};
     const genreKey = proposal?.genreKey || resolvePbtaGenreKey(dossier);
     const overrides = dossier || proposal || {};
     const stats = getCanonicalPbtaStats(proposal?.stats || char.stats, genreKey, overrides);
@@ -564,9 +564,8 @@ export function resolveFaeGenreKey(dossier, memoText = '') {
         if (label.includes('west') || label.includes('weird west') || label.includes('cowboy')) return 'weird_west';
     }
 
-    // Inspect pools across protagonist, legacy Turn-0 character, top-level dossier, config, and memoText
+    // Inspect pools across protagonist, top-level dossier, config, and memoText
     const poolsMap = dossier?.protagonist?.pools
-        || dossier?.character?.pools
         || dossier?.pools
         || dossier?.config?.pools
         || {};
@@ -867,17 +866,11 @@ export function evaluateLevelUpEligibility(memoText, ruleset = null, options = {
 
     // Format A: Total: 1,200 / 2,700 XP (Level 3)
     const totalMatch = (memoText || '').match(/Total:\s*([\d,]+)\s*\/\s*([\d,]+)\s*XP\s*\(Level\s*(\d+)\)/i);
-    // Format B: Level: 3 | XP: 1,200/2,700
-    const legacyMatch = (memoText || '').match(/(?:Level:\s*(\d+)\s*\|?\s*)?XP:\s*([\d,]+)\/([\d,]+)/i);
 
     if (totalMatch) {
         currentXp = Number(totalMatch[1].replace(/,/g, ''));
         maxThreshold = Number(totalMatch[2].replace(/,/g, ''));
         currentLevel = parseInt(totalMatch[3], 10) || 1;
-    } else if (legacyMatch) {
-        currentLevel = legacyMatch[1] ? parseInt(legacyMatch[1], 10) : 1;
-        currentXp = Number(legacyMatch[2].replace(/,/g, ''));
-        maxThreshold = Number(legacyMatch[3].replace(/,/g, ''));
     } else {
         // Fallback: search [CHARACTER] for Level and [XP] for raw number
         const lvlSearch = (memoText || '').match(/Level\s*:\s*(\d+)/i);
@@ -925,8 +918,7 @@ export function evaluateLevelUpEligibility(memoText, ruleset = null, options = {
 export function formulateLevelUpProposal(dossier, blueprint, targetLevel, options = {}) {
     const isRespec = !!options.isRespec;
     const prot = (dossier?.protagonist && Object.keys(dossier.protagonist).length > 0) ? dossier.protagonist : null;
-    const legacyChar = (dossier?.character && Object.keys(dossier.character).length > 0) ? dossier.character : null;
-    const char = prot || legacyChar || (dossier?.features || dossier?.name ? dossier : {});
+    const char = prot || (dossier?.features || dossier?.name ? dossier : {});
     const sysKeyLower = (dossier?.meta?.systemKey || '').toLowerCase();
     const hasPoolsObj = (p) => Boolean(p && (Array.isArray(p) ? p.length > 0 : Object.keys(p).length > 0));
     const explicitlyPbta = Boolean(options.isPbta || dossier?.meta?.ruleset === 'pbta');
@@ -935,7 +927,6 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
         || dossier?.meta?.ruleset === 'fae'
         || (!explicitlyPbta && Boolean(dossier?.meta?.systemKey && FAE_GENRES[String(dossier.meta.systemKey).toLowerCase()]))
         || hasPoolsObj(dossier?.protagonist?.pools)
-        || hasPoolsObj(dossier?.character?.pools)
         || hasPoolsObj(dossier?.pools)
         || (!explicitlyPbta && hasPoolsObj(dossier?.config?.pools))
         || (!explicitlyPbta && /FAE Knobs:|Positive Tags:/i.test(options.currentMemo || ''));
@@ -944,21 +935,19 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
         const genreKey = resolveFaeGenreKey(dossier, options.currentMemo || '');
         const effectiveGenre = resolveEffectiveFaeGenre(genreKey, dossier || {});
         const liveFaeState = options.currentMemo ? parseFaeStateFromMemo(options.currentMemo, genreKey) : null;
-        const characterName = liveFaeState?.character?.name || char.name || legacyChar?.name || 'Survivor';
-        const className = liveFaeState?.character?.archetype || char.archetype || legacyChar?.archetype || char.playbook || char.class || 'Survivor';
+        const characterName = liveFaeState?.character?.name || char.name || 'Survivor';
+        const className = liveFaeState?.character?.archetype || char.archetype || char.playbook || char.class || 'Survivor';
         const pacingScenes = Number(dossier?.config?.scenesTarget || dossier?.config?.scenes_target || dossier?.config?.pacingScenes)
             || Number(liveFaeState?.character?.scenes_target)
-            || Number(char.scenesTarget || char.scenes_target || legacyChar?.scenes_target)
+            || Number(char.scenesTarget || char.scenes_target)
             || 4;
 
         let pools = {};
         const memoHasSecondaryPools = Boolean(options.currentMemo && /\(\(BAR/i.test(options.currentMemo));
-        if (hasPoolsObj(liveFaeState?.pools) && (memoHasSecondaryPools || (!hasPoolsObj(char.pools) && !hasPoolsObj(legacyChar?.pools) && !hasPoolsObj(dossier?.pools) && !hasPoolsObj(dossier?.config?.pools)))) {
+        if (hasPoolsObj(liveFaeState?.pools) && (memoHasSecondaryPools || (!hasPoolsObj(char.pools) && !hasPoolsObj(dossier?.pools) && !hasPoolsObj(dossier?.config?.pools)))) {
             pools = JSON.parse(JSON.stringify(liveFaeState.pools));
         } else if (hasPoolsObj(char.pools)) {
             pools = JSON.parse(JSON.stringify(char.pools));
-        } else if (hasPoolsObj(legacyChar?.pools)) {
-            pools = JSON.parse(JSON.stringify(legacyChar.pools));
         } else if (hasPoolsObj(dossier?.pools)) {
             pools = JSON.parse(JSON.stringify(dossier.pools));
         } else if (hasPoolsObj(dossier?.config?.pools)) {
@@ -980,8 +969,6 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
             || char.positive_tags
             || char.positiveTags
             || char.tags
-            || legacyChar?.positive_tags
-            || legacyChar?.positiveTags
             || effectiveGenre.defaultPositiveTags
             || [];
         if (!Array.isArray(rawPosTags)) rawPosTags = [rawPosTags];
@@ -992,8 +979,6 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
             || char.negative_tags
             || char.negativeTags
             || char.scars
-            || legacyChar?.negative_tags
-            || legacyChar?.negativeTags
             || [];
         if (!Array.isArray(rawNegTags)) rawNegTags = [rawNegTags];
         const negativeTags = rawNegTags.map(t => {
@@ -1029,7 +1014,7 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
                 newMax: primaryPool?.max || 8,
                 mode: 'fae',
             },
-            status: liveFaeState?.character?.status || char.status || legacyChar?.status || 'Healthy',
+            status: liveFaeState?.character?.status || char.status || 'Healthy',
             partyChanges: [],
             faeMilestone: options.faeMilestone || null,
         };
@@ -1043,28 +1028,22 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
         || Boolean(sysKeyLower && PBTA_GENRES[sysKeyLower])
         || !!char.isPbta
         || !!char.playbook
-        || !!legacyChar?.playbook
         || !!char.harm
-        || !!legacyChar?.harm
         || (dossier?.meta?.systemLabel && /PbtA|Dungeon World|Fellowship|Apocalypse|Monster of the Week|Sprawl|Masks|Blades in the Dark|Wanderhome/i.test(dossier.meta.systemLabel)));
 
     if (isPbta) {
         const genreKey = resolvePbtaGenreKey(dossier);
-        const playbookName = char.playbook || legacyChar?.playbook || char.class || legacyChar?.class || 'Protagonist';
-        const rawHarm = char.harm || legacyChar?.harm || { current: 0, max: dossier?.config?.harmMax || 4, armor: char.armor ?? legacyChar?.armor ?? 1 };
+        const playbookName = char.playbook || char.class || 'Protagonist';
+        const rawHarm = char.harm || { current: 0, max: dossier?.config?.harmMax || 4, armor: char.armor ?? 1 };
         const harm = {
             current: Number(rawHarm.current) || 0,
             max: Number(rawHarm.max) || Number(dossier?.config?.harmMax) || 4,
-            armor: rawHarm.armor !== undefined ? Number(rawHarm.armor) : (Number(char.armor ?? legacyChar?.armor) || 1),
+            armor: rawHarm.armor !== undefined ? Number(rawHarm.armor) : (Number(char.armor) || 1),
         };
-        const conditions = Array.isArray(char.conditions)
-            ? [...char.conditions]
-            : (Array.isArray(legacyChar?.conditions) ? [...legacyChar.conditions] : []);
-        const stats = getCanonicalPbtaStats(char.stats || legacyChar?.stats, genreKey, dossier || {});
+        const conditions = Array.isArray(char.conditions) ? [...char.conditions] : [];
+        const stats = getCanonicalPbtaStats(char.stats, genreKey, dossier || {});
         const pacingXp = Number(dossier?.config?.pacingXp) > 0 ? Number(dossier.config.pacingXp) : 5;
-        const advancesTaken = Array.isArray(char.advancesTaken)
-            ? [...char.advancesTaken]
-            : (Array.isArray(legacyChar?.advancesTaken) ? [...legacyChar.advancesTaken] : []);
+        const advancesTaken = Array.isArray(char.advancesTaken) ? [...char.advancesTaken] : [];
 
         let moves = [];
         if (Array.isArray(char.moves) && char.moves.length > 0) {
@@ -1073,10 +1052,6 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
             moves = [...char.startingMoves];
         } else if (Array.isArray(char.features) && char.features.length > 0) {
             moves = [...char.features];
-        } else if (Array.isArray(legacyChar?.moves) && legacyChar.moves.length > 0) {
-            moves = [...legacyChar.moves];
-        } else if (Array.isArray(legacyChar?.startingMoves) && legacyChar.startingMoves.length > 0) {
-            moves = [...legacyChar.startingMoves];
         }
 
         // Clean out any accidental D&D artifact strings
@@ -1088,7 +1063,7 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
             genreKey,
             customGenreSpec: dossier?.meta?.customGenreSpec || null,
             pacingXp,
-            characterName: char.name || legacyChar?.name || 'Hero',
+            characterName: char.name || 'Hero',
             className: playbookName,
             playbookName,
             targetLevel: null,
@@ -1098,7 +1073,7 @@ export function formulateLevelUpProposal(dossier, blueprint, targetLevel, option
             conditions,
             stats,
             statNames: Object.keys(stats),
-            status: char.status || legacyChar?.status || 'Healthy',
+            status: char.status || 'Healthy',
             hpChange: {
                 oldMax: harm.max,
                 gain: 0,
@@ -1311,11 +1286,6 @@ export function applyDossierCommitUpdate(dossier, proposal, options = {}) {
             dossier.protagonist.positiveTags = [...(proposal.positiveTags || [])];
             dossier.protagonist.negativeTags = [...(proposal.negativeTags || [])];
         }
-        if (dossier.character) {
-            dossier.character.positive_tags = [...(proposal.positiveTags || [])];
-            dossier.character.negative_tags = [...(proposal.negativeTags || [])];
-            if (scenesTarget > 0) dossier.character.scenes_target = scenesTarget;
-        }
         if (dossier.pools) {
             dossier.pools = JSON.parse(JSON.stringify(proposal.pools));
         }
@@ -1345,12 +1315,6 @@ export function applyDossierCommitUpdate(dossier, proposal, options = {}) {
             }
             if (Array.isArray(proposal.advancesTaken)) {
                 dossier.protagonist.advancesTaken = [...proposal.advancesTaken];
-            }
-        }
-        if (dossier.character) {
-            dossier.character.startingMoves = [...moves];
-            if (proposal.harm?.armor !== undefined) {
-                dossier.character.armor = proposal.harm.armor;
             }
         }
         return dossier;
@@ -1405,7 +1369,7 @@ export function applyDossierCommitUpdate(dossier, proposal, options = {}) {
 function syncPartitionDossiers(part, rulesetHint, updater) {
     const seen = new Set();
     if (!part) return seen;
-    for (const key of ['faeCampaignDossier', 'pbtaCampaignDossier', 'companionDossier', 'campaignDossier']) {
+    for (const key of ['faeCampaignDossier', 'pbtaCampaignDossier', 'companionDossier']) {
         const d = part[key];
         if (d && typeof d === 'object' && !seen.has(d)) {
             seen.add(d);

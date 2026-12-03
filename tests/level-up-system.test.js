@@ -1698,12 +1698,11 @@ test('Level-Up System: applyLevelUpCommit synchronizes FAE and PbtA partition do
     assert.strictEqual(faeCommit.success, true);
     const faePart = faeRpgSettings.chatStates[faeChatId];
     assert.strictEqual(faePart.companionDossier, faeDossier);
-    assert.strictEqual(faePart.campaignDossier, faeDossier);
     assert.strictEqual(faePart.faeCampaignDossier, faeDossier);
     assert.strictEqual(faePart.pbtaCampaignDossier, undefined);
     assert.strictEqual(faePart.companionDossier.protagonist.pools.health.max, 10);
-    assert.deepStrictEqual(faePart.campaignDossier.protagonist.positiveTags, ['Occult Scholar', 'Elder Ward']);
-    assert.strictEqual(faePart.campaignDossier.config.knobs.heroic_tier, true);
+    assert.deepStrictEqual(faePart.companionDossier.protagonist.positiveTags, ['Occult Scholar', 'Elder Ward']);
+    assert.strictEqual(faePart.companionDossier.config.knobs.heroic_tier, true);
 
     // 2. PbtA partition sync: starting from pbtaCampaignDossier populates companionDossier + campaignDossier + pbtaCampaignDossier
     const pbtaChatId = 'test_pbta_partition_sync';
@@ -1742,11 +1741,10 @@ test('Level-Up System: applyLevelUpCommit synchronizes FAE and PbtA partition do
     assert.strictEqual(pbtaCommit.success, true);
     const pbtaPart = pbtaRpgSettings.chatStates[pbtaChatId];
     assert.strictEqual(pbtaPart.companionDossier, pbtaDossier);
-    assert.strictEqual(pbtaPart.campaignDossier, pbtaDossier);
     assert.strictEqual(pbtaPart.pbtaCampaignDossier, pbtaDossier);
     assert.strictEqual(pbtaPart.companionDossier.protagonist.harm.max, 5);
-    assert.strictEqual(pbtaPart.campaignDossier.protagonist.stats.Might, 2);
-    assert.deepStrictEqual(pbtaPart.campaignDossier.protagonist.advancesTaken, ['stat_boost']);
+    assert.strictEqual(pbtaPart.companionDossier.protagonist.stats.Might, 2);
+    assert.deepStrictEqual(pbtaPart.companionDossier.protagonist.advancesTaken, ['stat_boost']);
 });
 
 test('Level-Up Stage Renderers: Extracted Markup Builders Across D&D, PbtA, FAE & Blueprint Table', async () => {
@@ -2094,7 +2092,7 @@ test('Level-Up Runner: LVL-003 PbtA customGenreSpec stats/moves & genre-collisio
         },
         config: { pacingXp: 6 },
         protagonist: {},
-        character: {
+        protagonist: {
             name: 'Isolde',
             playbook: 'The Hollowed',
             stats: { BLOOD: 2, echo: 1, IRON: 0, veil: -1, WYRD: 2 },
@@ -2105,7 +2103,7 @@ test('Level-Up Runner: LVL-003 PbtA customGenreSpec stats/moves & genre-collisio
 
     assert.strictEqual(resolvePbtaGenreKey(customPbtaDossier), 'custom', 'LVL-003: must resolve explicit custom genre without falling back to fantasy');
 
-    const stats = getCanonicalPbtaStats(customPbtaDossier.character.stats, 'custom', customPbtaDossier);
+    const stats = getCanonicalPbtaStats(customPbtaDossier.protagonist.stats, 'custom', customPbtaDossier);
     assert.deepStrictEqual(Object.keys(stats), ['Blood', 'Echo', 'Iron', 'Veil', 'Wyrd'], 'LVL-003: canonical stats must use customGenreSpec.stats order/casing');
     assert.strictEqual(stats.Wyrd, 2);
 
@@ -2117,7 +2115,7 @@ test('Level-Up Runner: LVL-003 PbtA customGenreSpec stats/moves & genre-collisio
     );
     assert.ok(
         !playbookOpt.suggestedMoves.some(m => m.includes('Blood Oath')),
-        'Already-owned starting move on dossier.character must be excluded from suggestions',
+        'Already-owned starting move on dossier.protagonist must be excluded from suggestions',
     );
 
     const proposal = formulateLevelUpProposal(customPbtaDossier, null, null, { isRespec: false });
@@ -2135,7 +2133,7 @@ test('Level-Up Runner: LVL-003 PbtA customGenreSpec stats/moves & genre-collisio
     assert.strictEqual(pbtaCosmic.isFae, undefined);
 });
 
-test('Level-Up Runner: LVL-004 FAE customGenreSpec pools/tags, Turn-0 dossier.character fallback & scenesTarget pacing', async () => {
+test('Level-Up Runner: LVL-004 FAE customGenreSpec pools/tags, dossier.protagonist & scenesTarget pacing', async () => {
     const {
         resolveFaeGenreKey,
         buildFaeMilestoneOptions,
@@ -2165,17 +2163,16 @@ test('Level-Up Runner: LVL-004 FAE customGenreSpec pools/tags, Turn-0 dossier.ch
             scenesTarget: 6,
             knobs: { flee_grace_toggle: true, base_attrition_shift: 0, overflow_default: 'scar_and_ko' },
         },
-        protagonist: {},
-        character: {
+        protagonist: {
             name: 'Cornelius',
             archetype: 'Clockwork Artificer',
-            scenes_target: 6,
+            scenesTarget: 6,
             pools: {
                 vitality: { key: 'vitality', label: 'Vitality', barColor: 'green', current: 6, max: 6 },
                 aether: { key: 'aether', label: 'Aether', barColor: 'purple', current: 5, max: 6 },
             },
-            positive_tags: ['Brass Automaton [mechanical minions]'],
-            negative_tags: ['Burned Finger'],
+            positiveTags: ['Brass Automaton [mechanical minions]'],
+            negativeTags: ['Burned Finger'],
         },
     };
 
@@ -2224,7 +2221,7 @@ Status: (-) Strained & Injured
     });
     assert.strictEqual(commitRes.success, true);
     assert.ok(commitRes.updatedMemo.includes('Scenes: 0/6 | XP: 0/6'), 'LVL-004: commit must preserve configured scenesTarget 6 on reset');
-    assert.strictEqual(customFaeDossier.character.scenes_target, 6);
+    assert.strictEqual(customFaeDossier.config.scenesTarget, 6);
     assert.strictEqual(rpgSettings.chatStates.custom_fae_run.companionDossier, customFaeDossier, 'WRK-10 cleanId partition synced');
 });
 
@@ -2335,7 +2332,7 @@ Total: 2,700 / 2,700 XP (Level 3)
     assert.strictEqual(dndDossier.protagonist.stats.STR, 17, 'LVL-005: dossier.protagonist.stats.STR updated');
     assert.strictEqual(dndDossier.protagonist.stats.CON, 16, 'LVL-005: dossier.protagonist.stats.CON updated');
     assert.deepStrictEqual(dndDossier.protagonist.features, ['Sneak Attack (2d6)', 'Uncanny Dodge'], 'Scaling feature replaced in place on dossier');
-    assert.strictEqual(dndSettings.chatStates.vaelen_run.campaignDossier, dndDossier, 'setPartitionDossier links campaignDossier for dnd5e');
+    assert.strictEqual(dndSettings.chatStates.vaelen_run.companionDossier, dndDossier, 'setPartitionDossier links companionDossier for dnd5e');
     assert.strictEqual(dndCommit._syncedDossiers.has(dndDossier), true, 'Tracks synced dossiers so UI confirm avoids double-apply');
 
     // Confirm UI skip guard simulation: calling applyDossierCommitUpdate ONLY when !_syncedDossiers.has(dossier)

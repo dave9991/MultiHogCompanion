@@ -161,9 +161,7 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
     const isFae = meta.ruleset === 'fae';
     const isHeroicTier = Boolean(
         dossier.config?.heroicTier ||
-        dossier.config?.heroic_tier ||
         dossier.config?.knobs?.heroic_tier ||
-        dossier.character?.heroic_domain ||
         dossier.protagonist?.heroicDomain
     );
     const systemLine = isFae
@@ -183,7 +181,7 @@ export function serializeDossierToMarkdown(dossier, options = {}) {
         const posTagsMd = (p.positiveTags || []).map(t => `* ${t}`).join('\n') || '* No positive tags registered yet.';
         const negTagsMd = (p.negativeTags || []).map(t => `* ${t}`).join('\n') || '* None.';
 
-        const heroicDomain = p.heroicDomain || p.heroic_domain || dossier.character?.heroic_domain;
+        const heroicDomain = p.heroicDomain || p.heroic_domain;
         const heroicDomainLine = (isHeroicTier && heroicDomain) ? `\n* **Heroic Domain:** ${heroicDomain}` : '';
 
         protagonistSection = `## 👤 Protagonist: ${p.name || 'Unnamed Adventurer'}

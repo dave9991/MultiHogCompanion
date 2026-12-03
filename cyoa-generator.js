@@ -148,7 +148,7 @@ function resolveCyoaChatOverrides(rpgSettings, chatId = null) {
     const statsList = statsObj && typeof statsObj === 'object'
         ? Object.keys(statsObj)
         : (Array.isArray(activeCart?.stats) ? activeCart.stats : []);
-    const poolsObj = dossier?.character?.pools || dossier?.protagonist?.pools || activeCart?.pools || null;
+    const poolsObj = dossier?.protagonist?.pools || activeCart?.pools || null;
     const mergedConfig = {
         ...(activeCart?.config || {}),
         ...(dossier?.config || {}),
@@ -164,7 +164,6 @@ function resolveCyoaChatOverrides(rpgSettings, chatId = null) {
         ?? false
     );
     const heroicDomain = rpgSettings?.heroicDomain
-        || dossier?.character?.heroicDomain
         || dossier?.protagonist?.heroicDomain
         || null;
     const systemLabel = activeCart?.systemLabel || dossier?.meta?.systemLabel || null;

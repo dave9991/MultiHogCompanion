@@ -1052,7 +1052,7 @@ export async function launchPbtaCampaign(rawDossier, onProgress = () => {}, opti
                 dossier.config?.heroic_tier ??
                 dossier.config?.knobs?.heroic_tier
             ),
-            heroicDomain: dossier.protagonist?.heroicDomain || dossier.character?.heroic_domain || null,
+            heroicDomain: dossier.protagonist?.heroicDomain || null,
             actionTempo: dossier.config?.actionTempo || dossier.config?.knobs?.action_tempo || 'gritty_default',
             config: dossier.config || {},
             knobs: {
@@ -1626,7 +1626,7 @@ export async function syncPbtaCampaignUpdates(rawDossier, onProgress = () => {},
                 dossier.config?.heroic_tier ??
                 dossier.config?.knobs?.heroic_tier
             ),
-            heroicDomain: dossier.protagonist?.heroicDomain || dossier.character?.heroic_domain || null,
+            heroicDomain: dossier.protagonist?.heroicDomain || null,
             actionTempo: dossier.config?.actionTempo || dossier.config?.knobs?.action_tempo || 'gritty_default',
             config: dossier.config || {},
             knobs: {

@@ -398,7 +398,7 @@ const faeChatRpgSettings = {
         chat_fae_solar: {
             faeCampaignDossier: {
                 meta: { ruleset: 'fae', systemKey: 'custom', systemLabel: 'Solar Punk Vaults' },
-                character: { heroicDomain: 'Reactor Master' },
+                protagonist: { heroicDomain: 'Reactor Master' },
             },
         },
     },

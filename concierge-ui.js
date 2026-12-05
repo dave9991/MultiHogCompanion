@@ -114,7 +114,14 @@ import {
     getCandidateChatIds,
     isFaeActive,
     getPartitionDossier,
+    setPartitionDossier,
 } from './pbta-ruleset-persistence.js';
+import {
+    CURRENT_DRAFT_SCHEMA_VERSION,
+    migrateDossier,
+    migrateDraftEnvelope,
+    migratePartitionLegacyKeys,
+} from './schema-migrations.js';
 import { openBlueprintGameSystemInWizard, generateBlueprintGameSystemViaWizard } from './game-system-bridge.js';
 import { systemRegistry } from './concierge-system-registry.js';
 import { conciergeStore, getSessionZeroTrack, getLivingWorldTrack } from './concierge-state-store.js';
@@ -299,6 +306,7 @@ function saveDraft() {
             return;
         }
         const payload = {
+            schemaVersion: CURRENT_DRAFT_SCHEMA_VERSION,
             dossier: activeDossier,
             chatHistory,
             changelog,
@@ -340,11 +348,17 @@ export function loadValidatedDraft(targetRuleset = null) {
             localStorage.removeItem(key);
             return { corrupted: true };
         }
+        const { migrated } = migrateDraftEnvelope(parsed);
         const validated = validateDraft(parsed);
         if (!validated) {
             console.warn(`[${adapter.label} Concierge] Incomplete draft detected; purging for clean start.`);
             localStorage.removeItem(key);
             return { corrupted: true };
+        }
+        if (migrated) {
+            try {
+                localStorage.setItem(key, JSON.stringify(validated));
+            } catch (_) {}
         }
         return { draft: validated };
     } catch (err) {
@@ -2518,8 +2532,24 @@ export async function loadActiveCampaignDossier(targetChatId = null) {
 
     // 1. Primary Source: Check explicit CompanionActiveCartridge record (persisted in line 1 of chat .jsonl)
     const activeCart = getCompanionActiveCartridge(currentChatId, rpgSettings);
-    if (activeCart?.dossier && isConciergeCreatedDossier(activeCart.dossier)) {
-        return healAndNormalizeDossier(activeCart.dossier);
+    if (activeCart?.dossier) {
+        const cartMig = migrateDossier(activeCart.dossier);
+        if (isConciergeCreatedDossier(activeCart.dossier)) {
+            const healed = healAndNormalizeDossier(activeCart.dossier);
+            if (cartMig.migrated) {
+                activeCart.dossier = healed;
+                if (rpgSettings?.chatStates) {
+                    for (const cid of candidateIds) {
+                        if (rpgSettings.chatStates[cid]) {
+                            setPartitionDossier(rpgSettings.chatStates[cid], healed, healed.meta?.ruleset);
+                        }
+                    }
+                }
+                ctx?.saveMetadataDebounced?.();
+                ctx?.saveSettingsDebounced?.();
+            }
+            return healed;
+        }
     }
 
     // 2. Check candidate chatStates partitions in memory
@@ -2530,13 +2560,34 @@ export async function loadActiveCampaignDossier(targetChatId = null) {
         for (const cid of candidateIds) {
             const part = chatStatesMap[cid];
             if (!part) continue;
+            const partMigrated = migratePartitionLegacyKeys(part);
             const canonical = getPartitionDossier(part);
-            if (canonical && isConciergeCreatedDossier(canonical)) {
-                return healAndNormalizeDossier(canonical);
+            if (canonical) {
+                const canonMig = migrateDossier(canonical);
+                if (isConciergeCreatedDossier(canonical)) {
+                    const healed = healAndNormalizeDossier(canonical);
+                    if (partMigrated || canonMig.migrated) {
+                        setPartitionDossier(part, healed, healed.meta?.ruleset);
+                        if (activeCart) activeCart.dossier = healed;
+                        ctx?.saveMetadataDebounced?.();
+                        ctx?.saveSettingsDebounced?.();
+                    }
+                    return healed;
+                }
             }
             for (const key of ['pbtaCampaignDossier', 'faeCampaignDossier', 'companionDossier']) {
-                if (part[key] && part[key] !== canonical && isConciergeCreatedDossier(part[key])) {
-                    return healAndNormalizeDossier(part[key]);
+                if (part[key] && part[key] !== canonical) {
+                    const keyMig = migrateDossier(part[key]);
+                    if (isConciergeCreatedDossier(part[key])) {
+                        const healed = healAndNormalizeDossier(part[key]);
+                        if (partMigrated || keyMig.migrated) {
+                            setPartitionDossier(part, healed, healed.meta?.ruleset);
+                            if (activeCart) activeCart.dossier = healed;
+                            ctx?.saveMetadataDebounced?.();
+                            ctx?.saveSettingsDebounced?.();
+                        }
+                        return healed;
+                    }
                 }
             }
         }

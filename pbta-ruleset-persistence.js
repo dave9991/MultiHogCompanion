@@ -11,6 +11,11 @@ import { PBTA_GENRES, buildPbtACartridge, buildCampaignContextSnippets } from '.
 import { FAE_GENRES, buildFaeCartridge } from './fae-ruleset.js';
 import { DND_SUBFOOTER_OVERRIDE_ID, getDndAlignedCyoaPrompt } from './dnd-fixes.js';
 import { isAdventureActive } from './adventure-chat.js';
+import {
+    CURRENT_CARTRIDGE_SCHEMA_VERSION,
+    migrateCartridgeRecord,
+    migrateDossier,
+} from './schema-migrations.js';
 
 /**
  * Helper to gather candidate chat IDs across SillyTavern and MultiHog context,
@@ -116,25 +121,35 @@ export function getCompanionActiveCartridge(chatId = null, rpgSettings = null, c
 
     const candidateIds = getCandidateChatIds(chatId, rpgSettings);
 
+    const maybeMigrateCartridge = (found) => {
+        if (!found || typeof found !== 'object') return found;
+        const { migrated } = migrateCartridgeRecord(found);
+        if (migrated) {
+            ctx?.saveMetadataDebounced?.();
+            ctx?.saveSettingsDebounced?.();
+        }
+        return found;
+    };
+
     // 1. Check extension_settings.multihog_companion.companionActiveCartridges
     if (comp?.companionActiveCartridges && typeof comp.companionActiveCartridges === 'object') {
         for (const cid of candidateIds) {
             if (comp.companionActiveCartridges[cid]) {
-                return comp.companionActiveCartridges[cid];
+                return maybeMigrateCartridge(comp.companionActiveCartridges[cid]);
             }
         }
         // Normalize whitespace fallback
         const normCandidates = candidateIds.map(c => c.replace(/\s+/g, ' '));
         for (const [key, val] of Object.entries(comp.companionActiveCartridges)) {
             if (normCandidates.includes(key.replace(/\s+/g, ' '))) {
-                return val;
+                return maybeMigrateCartridge(val);
             }
         }
     }
 
     // 2. Check ctx.chatMetadata?.CompanionActiveCartridge
     if (ctx?.chatMetadata?.CompanionActiveCartridge) {
-        return ctx.chatMetadata.CompanionActiveCartridge;
+        return maybeMigrateCartridge(ctx.chatMetadata.CompanionActiveCartridge);
     }
 
     return null;
@@ -163,8 +178,13 @@ export async function setCompanionActiveCartridge(chatId = null, cartridgeData =
     const candidateIds = getCandidateChatIds(chatId, rpgSettings);
     const primaryId = candidateIds[0] || chatId || 'active';
 
+    if (cartridgeData?.dossier && typeof cartridgeData.dossier === 'object') {
+        migrateDossier(cartridgeData.dossier);
+    }
+
     const record = {
         ...cartridgeData,
+        schemaVersion: CURRENT_CARTRIDGE_SCHEMA_VERSION,
         updatedAt: Date.now(),
     };
 

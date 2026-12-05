@@ -9,6 +9,7 @@
 import { PBTA_GENRES } from './pbta-ruleset.js';
 import { FAE_GENRES } from './fae-ruleset.js';
 import { escapeHtml } from './mhc-utils.js';
+import { CURRENT_DOSSIER_SCHEMA_VERSION } from './schema-migrations.js';
 import { parseKeyValueLines, parseStatsString, parseBulletOrListItems } from './concierge-block-lexer.js';
 import {
     createEmptyDossier,
@@ -211,6 +212,7 @@ ${gearMd}`;
     }
 
     return `# 📜 CAMPAIGN DOSSIER: ${meta.title || (isFae ? 'Untitled FAE Campaign' : 'Untitled PbtA Campaign')}
+<!-- mhc-dossier-schema: ${CURRENT_DOSSIER_SCHEMA_VERSION} -->
 
 ${systemLine}${knobsLine}
 * **Premise:** ${meta.premise || 'Not specified'}${toneLine}
@@ -279,6 +281,8 @@ export function parseMarkdownToDossier(markdown) {
     }
 
     const dossier = createEmptyDossier(initialRuleset, initialGenreKey);
+    const schemaCommentMatch = markdown.match(/<!--\s*mhc-dossier-schema:\s*(\d+)\s*-->/i);
+    dossier.meta.schemaVersion = schemaCommentMatch ? parseInt(schemaCommentMatch[1], 10) : 0;
 
     // 1. Title (flexible matching for legacy versions)
     const titleMatch = markdown.match(/(?:#\s*)?(?:📜\s*)?(?:CAMPAIGN DOSSIER|Campaign Blueprint|Campaign Overview|Campaign Dossier)[:\s]*([^\n\r]+)/i);
@@ -303,11 +307,9 @@ export function parseMarkdownToDossier(markdown) {
         const kStr = knobsMatch[1];
         if (/\bHeroic:\s*ON\b/i.test(kStr)) {
             dossier.config.heroicTier = true;
-            dossier.config.heroic_tier = true;
             dossier.config.knobs.heroic_tier = true;
         } else if (/\bHeroic:\s*OFF\b/i.test(kStr)) {
             dossier.config.heroicTier = false;
-            dossier.config.heroic_tier = false;
             dossier.config.knobs.heroic_tier = false;
         }
     }

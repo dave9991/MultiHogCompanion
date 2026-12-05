@@ -13,6 +13,7 @@
  */
 
 import { resolveDossierNamePlaceholders, parseResolvedNameToken, stripResolvedNameTokensInText } from './namerag-hooks.js';
+import { CURRENT_CANON_BOOK_SCHEMA_VERSION, migrateCanonBook } from './schema-migrations.js';
 
 export const ARCHIVIST_TOKEN_THRESHOLD = 6000;
 export const MIDDLE_IMPORT_TOKEN_THRESHOLD = 300;
@@ -1303,7 +1304,22 @@ export async function writeStagedCanon(prefix, deps = {}) {
         if (res.ok) bookData = await res.json();
     } catch (_) {}
     if (!bookData || typeof bookData !== 'object' || !bookData.entries) {
-        bookData = { entries: {}, name: bookName, scan_depth: 4, token_budget: 800, recursive: false, extensions: {} };
+        bookData = {
+            entries: {},
+            name: bookName,
+            scan_depth: 4,
+            token_budget: 800,
+            recursive: false,
+            extensions: { mhcCanonVersion: CURRENT_CANON_BOOK_SCHEMA_VERSION },
+        };
+    } else {
+        const { migrated: bookMigrated } = migrateCanonBook(bookData);
+        if (!bookMigrated) {
+            bookData.extensions = {
+                ...(bookData.extensions || {}),
+                mhcCanonVersion: CURRENT_CANON_BOOK_SCHEMA_VERSION,
+            };
+        }
     }
 
     let nextUid = Math.max(-1, ...Object.keys(bookData.entries).map(Number).filter(n => !isNaN(n))) + 1;
@@ -1412,6 +1428,9 @@ export async function writeStagedCanon(prefix, deps = {}) {
  * @returns {Array<object>}
  */
 export function parseCanonBookToStagedEntries(bookData) {
+    if (bookData && typeof bookData === 'object') {
+        migrateCanonBook(bookData);
+    }
     const rawEntries = bookData?.entries;
     if (!rawEntries || typeof rawEntries !== 'object') return [];
     const list = Array.isArray(rawEntries) ? rawEntries : Object.values(rawEntries);
@@ -1470,6 +1489,16 @@ export async function readStagedCanonFromBook(prefix, deps = {}) {
         });
         if (!res || !res.ok) return [];
         const bookData = await res.json();
+        const { migrated } = migrateCanonBook(bookData);
+        if (migrated && deps.persistMigration !== false) {
+            try {
+                await doFetch('/api/worldinfo/edit', {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ name: bookName, data: bookData }),
+                });
+            } catch (_) {}
+        }
         return parseCanonBookToStagedEntries(bookData);
     } catch (err) {
         console.warn(`[PbtA Concierge] Could not read "${bookName}" from World Info:`, err);

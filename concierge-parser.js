@@ -27,6 +27,12 @@ import {
 import { escapeHtml } from './mhc-utils.js';
 import { parseResolvedNameToken } from './namerag-hooks.js';
 import { splitNameAndEmbeddedArchetype, flattenArchetypeParens } from './character-creator-sanitizer.js';
+import {
+    CURRENT_DOSSIER_SCHEMA_VERSION,
+    CURRENT_DRAFT_SCHEMA_VERSION,
+    migrateDossier,
+    migrateDraftEnvelope,
+} from './schema-migrations.js';
 
 function canonicalizeResolvedName(raw) {
     if (!raw || typeof raw !== 'string') return raw;
@@ -113,6 +119,7 @@ export function createEmptyDossier(ruleset = 'pbta', genreKey = null) {
 
     const dossier = {
         meta: {
+            schemaVersion: CURRENT_DOSSIER_SCHEMA_VERSION,
             title: `Untitled ${effectiveRuleset === 'fae' ? 'FAE' : (effectiveRuleset === 'pbta' ? 'PbtA' : effectiveRuleset.toUpperCase())} Campaign`,
             ruleset: effectiveRuleset,
             systemKey,
@@ -246,12 +253,14 @@ export function validateDraft(draft) {
 
     // 3. Must be healable without error
     try {
+        migrateDraftEnvelope(draft);
         const healedDossier = healAndNormalizeDossier(draft.dossier);
         if (!healedDossier || !healedDossier.meta || !healedDossier.protagonist) {
             return null;
         }
 
         return {
+            schemaVersion: CURRENT_DRAFT_SCHEMA_VERSION,
             dossier: healedDossier,
             chatHistory: draft.chatHistory,
             changelog: Array.isArray(draft.changelog) ? draft.changelog : [],
@@ -2564,6 +2573,9 @@ export function healAndNormalizeDossier(dossier, rawMarkdown = '') {
     if (!dossier || typeof dossier !== 'object') {
         dossier = createEmptyDossier();
     }
+
+    // 0. One-shot schema upgrade (no-op once dossier.meta.schemaVersion >= CURRENT_DOSSIER_SCHEMA_VERSION)
+    migrateDossier(dossier);
 
     // 1. Meta
     dossier.meta = dossier.meta || {};

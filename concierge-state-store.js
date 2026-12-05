@@ -11,6 +11,7 @@
 
 import { createEmptyDossier, isDossierEmptyOrUntouched, healAndNormalizeDossier } from './concierge-parser.js';
 import { snapshotFraming, snapshotCanon, snapshotAdventure } from './concierge-canon.js';
+import { CURRENT_DRAFT_SCHEMA_VERSION, migrateDossier } from './schema-migrations.js';
 
 export const LAST_FINALIZED_SNAPSHOT_KEY = 'mhc_concierge_last_finalized_snapshot_v1';
 
@@ -299,11 +300,14 @@ export class ConciergeStateStore {
      */
     saveLastFinalizedSnapshot(snapshot = {}) {
         if (!snapshot?.dossier) return null;
+        const dossierCopy = JSON.parse(JSON.stringify(snapshot.dossier));
+        migrateDossier(dossierCopy);
         const payload = {
+            schemaVersion: CURRENT_DRAFT_SCHEMA_VERSION,
             savedAt: Date.now(),
-            title: snapshot.dossier?.meta?.title || 'Untitled Campaign',
-            ruleset: snapshot.dossier?.meta?.ruleset || 'pbta',
-            dossier: JSON.parse(JSON.stringify(snapshot.dossier)),
+            title: dossierCopy?.meta?.title || 'Untitled Campaign',
+            ruleset: dossierCopy?.meta?.ruleset || 'pbta',
+            dossier: dossierCopy,
             stagedCanonEntries: JSON.parse(JSON.stringify(snapshot.stagedCanonEntries || [])),
             attachedSources: JSON.parse(JSON.stringify(snapshot.attachedSources || [])),
             lastSyncedSnapshots: JSON.parse(JSON.stringify(snapshot.lastSyncedSnapshots || { framing: null, canon: null, adventure: null })),
@@ -333,6 +337,14 @@ export class ConciergeStateStore {
                 if (!raw) return null;
                 const parsed = JSON.parse(raw);
                 if (parsed?.dossier && typeof parsed.dossier === 'object') {
+                    const prevEnvelopeVersion = Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : 0;
+                    const dossierRes = migrateDossier(parsed.dossier);
+                    if (prevEnvelopeVersion < CURRENT_DRAFT_SCHEMA_VERSION || dossierRes.migrated) {
+                        parsed.schemaVersion = CURRENT_DRAFT_SCHEMA_VERSION;
+                        try {
+                            localStorage.setItem(LAST_FINALIZED_SNAPSHOT_KEY, JSON.stringify(parsed));
+                        } catch (_) {}
+                    }
                     this.lastFinalizedSnapshot = parsed;
                     return parsed;
                 }

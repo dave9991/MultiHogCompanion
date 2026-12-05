@@ -306,3 +306,41 @@ If you open an older campaign created before `meta.conciergeCreated` was stamped
   console.log('Stamped conciergeCreated = true for:', id);
 })();
 ```
+
+---
+
+## Section 5: Versioned Schema Migrations (`schema-migrations.js`)
+
+To prevent legacy shape shims from accumulating across runtime code, persisted MultiHog Companion formats carry an explicit integer schema version (baseline **`v1`**). All `v0 (undefined) → v1` upgrade logic lives in `schema-migrations.js` and becomes **completely inactive** (`if (version >= CURRENT) return { migrated: false }`) once an artifact is upgraded and written back.
+
+### 5.1 Versioned Formats & Baseline
+
+| Format | Version Field | Current Version | Migrator | Write-Back Boundaries |
+| :--- | :--- | :---: | :--- | :--- |
+| **Campaign Dossier** | `dossier.meta.schemaVersion` (and `<!-- mhc-dossier-schema: 1 -->` in exported Markdown) | `1` | `migrateDossier()` | `loadActiveCampaignDossier()`, `loadValidatedDraft()`, `loadLastFinalizedSnapshot()` |
+| **Concierge Draft / Snapshot Envelope** | `draft.schemaVersion` | `1` | `migrateDraftEnvelope()` | `loadValidatedDraft()`, `loadLastFinalizedSnapshot()` |
+| **Active Cartridge Record** | `record.schemaVersion` | `1` | `migrateCartridgeRecord()` | `getCompanionActiveCartridge()` (debounced metadata/settings save) |
+| **Canon Lorebook (`{prefix}_Canon`)** | `bookData.extensions.mhcCanonVersion` | `1` | `migrateCanonBook()` | `readStagedCanonFromBook()` (one-time `/api/worldinfo/edit` unless `persistMigration: false`), `writeStagedCanon()` |
+
+### 5.2 Summary of `v0 (undefined) → v1` Steps
+
+1. **Dossier (`migrateDossier`):**
+   * Folds legacy FAE `dossier.character` (`name`, `archetype`, `heroic_domain`, `positive_tags`, `negative_tags`) into `dossier.protagonist` and deletes `dossier.character`.
+   * Normalizes snake_case `heroic_domain` / `heroic_tier` to camelCase `protagonist.heroicDomain` / `config.heroicTier` (+ `config.knobs.heroic_tier`).
+   * Strips legacy `FAE:` / `PbtA:` prefixes from `meta.systemLabel` (former `MIG-08`).
+   * Infers `meta.conciergeCreated = true` for pre-flag non-stub dossiers with genuine Concierge content (`meta.premise`, `framingComplete`, `theKick`, `worldRules.axioms`, or cast/maps).
+   * Ensures explicit `dossier.party = []` and upgrades legacy string `config.maxHarmFate` to `{ rule, statusToken, cyoaStyle }`.
+2. **Draft Envelope (`migrateDraftEnvelope`):**
+   * Cleanses legacy `"I'm your PbtA/Session Zero Concierge"` assistant greetings in `chatHistory` and `stageChatHistories` once (former `MIG-01`, keeping UI rendering regex-free).
+   * Upgrades inner `draft.dossier` via `migrateDossier()`.
+3. **Cartridge Record & Partition (`migrateCartridgeRecord`, `migratePartitionLegacyKeys`):**
+   * Strips legacy `FAE:` / `PbtA:` prefixes from `record.systemLabel` and upgrades inner `record.dossier`.
+   * Promotes legacy `part.campaignDossier` to `part.companionDossier` and deletes `part.campaignDossier` once.
+4. **Canon Lorebook (`migrateCanonBook`):**
+   * Wraps unwrapped entry bodies in `[CORE]...[/CORE]`, backfills `extensions.{canon, canonKind, canonImportance, canonKeys}`, and isolates disabled entries (`key: []`, `vectorized: false`).
+
+### 5.3 Policy for Future Version Bumps (`v1 → v2`, etc.)
+
+* Only bump a `CURRENT_*_SCHEMA_VERSION` constant when changing a persisted format that existing saved campaigns depend on.
+* Add a dedicated `migrate*V1ToV2()` step inside `schema-migrations.js` and keep downstream consumers strictly on the latest schema.
+* Never add `v0`/`v1` fallback branches back into UI renderers, prompt builders, or state sync modules.

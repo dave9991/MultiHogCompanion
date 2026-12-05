@@ -15,6 +15,7 @@ interface DossierStageNotes {
 }
 
 interface DossierMeta {
+    schemaVersion?: number;
     title: string;
     ruleset: RulesetId;
     systemKey: string;
